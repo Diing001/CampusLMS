@@ -1,0 +1,31 @@
+const express = require("express");
+const cors = require("cors");
+const authRoutes = require("./routes/authRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+
+const app = express();
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.json({ limit: "10kb" }));
+
+app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
+
+app.use((req, res) => res.status(404).json({ message: "The requested resource was not found." }));
+app.use((error, req, res, next) => {
+  if (error.code === 11000) {
+    return res.status(409).json({ message: "A record with that value already exists." });
+  }
+  if (error.name === "ValidationError") {
+    return res.status(400).json({ message: error.message });
+  }
+  console.error(error);
+  return res.status(500).json({ message: "An unexpected server error occurred." });
+});
+
+module.exports = app;
