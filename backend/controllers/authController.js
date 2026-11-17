@@ -10,6 +10,7 @@ function serializeUser(user) {
     id: user._id,
     name: user.name,
     email: user.email,
+    courseId: user.courseId || null,
     role: { id: user.role._id, name: user.role.name, permissions: user.role.permissions },
   };
 }

@@ -38,6 +38,22 @@ async function bootstrapAdmin() {
     await studentRole.save();
   }
 
+  let instructorRole = await Role.findOne({ name: /^instructor$/i });
+  if (instructorRole && !instructorRole.isSystem) {
+    throw new Error("The Instructor role exists but is not configured as a system role.");
+  }
+  if (!instructorRole) {
+    instructorRole = await Role.create({
+      name: "Instructor",
+      description: "Teaches one of the courses offered at Arel Campus.",
+      permissions: [],
+      isSystem: true,
+    });
+  } else if (instructorRole.permissions.length > 0) {
+    instructorRole.permissions = [];
+    await instructorRole.save();
+  }
+
   const existingAdmin = await User.findOne({ email }).populate("role");
   if (existingAdmin) {
     if (!existingAdmin.role?.isSystem) {

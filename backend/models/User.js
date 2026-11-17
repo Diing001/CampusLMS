@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const { COURSE_IDS } = require("../constants/courses");
 
 const userSchema = new mongoose.Schema(
   {
@@ -14,6 +15,7 @@ const userSchema = new mongoose.Schema(
     },
     password: { type: String, required: true, select: false },
     role: { type: mongoose.Schema.Types.ObjectId, ref: "Role", required: true },
+    courseId: { type: String, enum: COURSE_IDS, sparse: true, unique: true },
     isActive: { type: Boolean, default: true },
     lastLoginAt: { type: Date, default: null },
   },

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 import { Icon } from '../components/AppLayout'
 import { useAuth } from '../auth/AuthContext'
-import { StudentDashboardPage } from './StudentPages'
+import { InstructorDashboardPage, StudentDashboardPage } from './StudentPages'
 
 function formatDate(value) {
   if (!value) return 'Never signed in'
@@ -14,7 +14,9 @@ export default function DashboardPage() {
   const { user, hasPermission } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const isStudent = user?.role?.name?.toLowerCase() === 'student'
+  const roleName = user?.role?.name?.toLowerCase()
+  const isStudent = roleName === 'student'
+  const isInstructor = roleName === 'instructor'
 
   useEffect(() => {
     if (!hasPermission('dashboard.view')) return
@@ -25,6 +27,9 @@ export default function DashboardPage() {
 
   if (isStudent) {
     return <StudentDashboardPage name={user.name} />
+  }
+  if (isInstructor) {
+    return <InstructorDashboardPage name={user.name} courseId={user.courseId} />
   }
   if (!hasPermission('dashboard.view')) {
     return <section className="panel empty-state"><div className="empty-mark"><Icon name="grid" /></div><strong>Your learning dashboard is coming soon</strong><span>Your account is ready. Learning dashboard features will appear here once they are set up.</span></section>

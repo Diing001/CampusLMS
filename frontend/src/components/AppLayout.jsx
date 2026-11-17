@@ -15,6 +15,7 @@ const studentNavigation = [
   { label: 'Schedule', path: '/schedule', icon: 'calendar' },
   { label: 'Grades', path: '/grades', icon: 'chart' },
   { label: 'Resources', path: '/resources', icon: 'folder' },
+  { label: 'AI Assistant', path: '/assistant', icon: 'sparkles' },
 ]
 
 function Icon({ name, size = 20 }) {
@@ -33,6 +34,7 @@ function Icon({ name, size = 20 }) {
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
     chart: <><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-6" /></>,
     folder: <><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M3 10h18" /></>,
+    sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z" /></>,
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }
@@ -41,8 +43,8 @@ export { Icon }
 
 export default function AppLayout() {
   const { user, logout, hasPermission } = useAuth()
-  const isStudent = user?.role?.name?.toLowerCase() === 'student'
-  const visibleNavigation = isStudent
+  const isLearningRole = ['student', 'instructor'].includes(user?.role?.name?.toLowerCase())
+  const visibleNavigation = isLearningRole
     ? studentNavigation
     : navigation.filter((item) => hasPermission(item.permission))
   const [menuOpen, setMenuOpen] = useState(false)
@@ -68,7 +70,7 @@ export default function AppLayout() {
         <nav className="side-nav" aria-label="Main navigation">
           {visibleNavigation.map((item, index) => (
             <NavLink key={item.path} to={item.path} end={item.path === '/'} onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}>
-              {isStudent && <span className="student-nav-number">{index + 1}</span>}
+              {isLearningRole && <span className="student-nav-number">{index + 1}</span>}
               <Icon name={item.icon} /><span>{item.label}</span>
             </NavLink>
           ))}

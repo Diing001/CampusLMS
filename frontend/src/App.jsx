@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage'
 import RolesPage from './pages/RolesPage'
 import StaffPage from './pages/StaffPage'
 import { StudentSectionPage } from './pages/StudentPages'
+import AssistantPage from './pages/AssistantPage'
 
 export default function App() {
   return (
@@ -20,10 +21,12 @@ export default function App() {
             <Route path="staff" element={<StaffPage />} />
             <Route path="roles" element={<RolesPage />} />
             <Route path="courses" element={<StudentSectionPage page="courses" />} />
+            <Route path="courses/:courseId" element={<StudentSectionPage page="syllabus" />} />
             <Route path="assignments" element={<StudentSectionPage page="assignments" />} />
             <Route path="schedule" element={<StudentSectionPage page="schedule" />} />
             <Route path="grades" element={<StudentSectionPage page="grades" />} />
             <Route path="resources" element={<StudentSectionPage page="resources" />} />
+            <Route path="assistant" element={<AssistantPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
