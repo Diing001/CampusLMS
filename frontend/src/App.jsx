@@ -8,6 +8,7 @@ import RolesPage from './pages/RolesPage'
 import StaffPage from './pages/StaffPage'
 import { StudentSectionPage } from './pages/StudentPages'
 import AssistantPage from './pages/AssistantPage'
+import GoogleAuthCallbackPage from './pages/GoogleAuthCallbackPage'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<LoginPage />} />
+        <Route path="/auth/google/callback" element={<GoogleAuthCallbackPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { getErrorMessage } from '../api/client'
+import { getErrorMessage, GOOGLE_AUTH_URL } from '../api/client'
 
 export default function LoginPage() {
   const { user, loading, login, verifyLoginOtp, registerStudent } = useAuth()
@@ -13,7 +13,9 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [otp, setOtp] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => new URLSearchParams(location.search).get('error') === 'google_auth_failed'
+    ? 'Google sign-in could not be completed. Please try again.'
+    : '')
   const [submitting, setSubmitting] = useState(false)
   const isVerifyingOtp = Boolean(challengeId) && !isRegistering
 
@@ -78,6 +80,13 @@ export default function LoginPage() {
             <button className="button button-primary login-submit" type="submit" disabled={submitting}>{submitting ? (isRegistering ? 'Creating account…' : isVerifyingOtp ? 'Verifying code…' : 'Signing in…') : (isRegistering ? 'Create student account' : isVerifyingOtp ? 'Verify code' : 'Sign in')}<span aria-hidden="true">→</span></button>
             {isVerifyingOtp && <button className="button button-secondary login-back" type="button" onClick={() => { setChallengeId(''); setOtp(''); setError('') }}>Back to sign in</button>}
           </form>
+          {!isVerifyingOtp && <div className="google-auth-options">
+            <div className="login-divider"><span>OR</span></div>
+            <a className="button button-secondary google-login" href={GOOGLE_AUTH_URL}>
+              <span className="google-mark" aria-hidden="true">G</span>
+              Continue with Google
+            </a>
+          </div>}
           {!isVerifyingOtp && <p className="auth-switch">{isRegistering ? 'Already have an account? ' : 'New student? '}<Link to={isRegistering ? '/login' : '/register'}>{isRegistering ? 'Sign in' : 'Create a student account'}</Link></p>}
           {!isRegistering && <div className="login-security"><span className="security-lock">◇</span><span>Your sign-in is protected with secure, role-based access.</span></div>}
         </div>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import api from '../api/client'
 
 const AuthContext = createContext(null)
@@ -40,6 +40,18 @@ export function AuthProvider({ children }) {
     setUser(data.user)
   }
 
+  const completeGoogleLogin = useCallback(async (token) => {
+    localStorage.setItem('campus-token', token)
+    try {
+      const { data } = await api.get('/auth/me')
+      setUser(data.user)
+    } catch (error) {
+      localStorage.removeItem('campus-token')
+      setUser(null)
+      throw error
+    }
+  }, [])
+
   function logout() {
     localStorage.removeItem('campus-token')
     setUser(null)
@@ -51,11 +63,12 @@ export function AuthProvider({ children }) {
     login,
     verifyLoginOtp,
     registerStudent,
+    completeGoogleLogin,
     logout,
     hasPermission: (permission) => user?.role?.permissions?.some(
       (granted) => granted === '*' || granted === permission,
     ) || false,
-  }), [user, loading])
+  }), [user, loading, completeGoogleLogin])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

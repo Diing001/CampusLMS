@@ -13,7 +13,14 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 254,
     },
-    password: { type: String, required: true, select: false },
+    password: {
+      type: String,
+      required: function requirePassword() {
+        return !this.googleId;
+      },
+      select: false,
+    },
+    googleId: { type: String, unique: true, sparse: true },
     role: { type: mongoose.Schema.Types.ObjectId, ref: "Role", required: true },
     courseId: { type: String, enum: COURSE_IDS, sparse: true, unique: true },
     isActive: { type: Boolean, default: true },
@@ -23,7 +30,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.methods.comparePassword = function comparePassword(password) {
-  return bcrypt.compare(password, this.password);
+  return this.password ? bcrypt.compare(password, this.password) : Promise.resolve(false);
 };
 
 module.exports = mongoose.model("User", userSchema);

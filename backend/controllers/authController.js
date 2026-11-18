@@ -174,4 +174,49 @@ function currentUser(req, res) {
   return res.json({ user: serializeUser(req.user) });
 }
 
-module.exports = { login, verifyLoginOtp, registerStudent, currentUser };
+async function verifyGoogleProfile(profile) {
+  const googleId = typeof profile.id === "string" ? profile.id : "";
+  const email = profile.emails?.find((entry) => typeof entry.value === "string")?.value
+    .trim()
+    .toLowerCase();
+  if (!googleId || !emailPattern.test(email || "") || profile._json?.email_verified !== true) {
+    return null;
+  }
+
+  let user = await User.findOne({ googleId }).populate("role");
+  if (!user) {
+    user = await User.findOne({ email }).populate("role");
+    if (!user) {
+      const studentRole = await Role.findOne({ name: /^student$/i, isSystem: true });
+      if (!studentRole) {
+        throw new Error("The system Student role is not configured.");
+      }
+
+      const name = (profile.displayName?.trim() || email.split("@")[0]).slice(0, 100);
+      try {
+        user = await User.create({ name, email, googleId, role: studentRole._id });
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        user = await User.findOne({ email }).populate("role");
+        if (!user) throw error;
+      }
+    }
+
+    if (!user.isActive || (user.googleId && user.googleId !== googleId)) {
+      return null;
+    }
+    user.googleId = googleId;
+    await user.save();
+  }
+
+  if (!user.isActive || !user.role || user.googleId !== googleId) {
+    return null;
+  }
+
+  user.lastLoginAt = new Date();
+  await user.save();
+  await user.populate("role");
+  return user;
+}
+
+module.exports = { login, verifyLoginOtp, registerStudent, currentUser, createToken, verifyGoogleProfile };
