@@ -54,6 +54,22 @@ async function bootstrapAdmin() {
     await instructorRole.save();
   }
 
+  let bursarRole = await Role.findOne({ name: /^bursar$/i });
+  if (bursarRole && !bursarRole.isSystem) {
+    throw new Error("The Bursar role exists but is not configured as a system role.");
+  }
+  if (!bursarRole) {
+    bursarRole = await Role.create({
+      name: "Bursar",
+      description: "Reviews student fee balances and payment records.",
+      permissions: ["fees.view"],
+      isSystem: true,
+    });
+  } else if (bursarRole.permissions.length !== 1 || bursarRole.permissions[0] !== "fees.view") {
+    bursarRole.permissions = ["fees.view"];
+    await bursarRole.save();
+  }
+
   const existingAdmin = await User.findOne({ email }).populate("role");
   if (existingAdmin) {
     if (!existingAdmin.role?.isSystem) {

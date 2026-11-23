@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { Icon } from '../components/AppLayout'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 
 const emptyForm = { name: '', email: '', roleId: '', password: '' }
 const courses = [
@@ -11,6 +11,10 @@ const courses = [
   { id: 'data-analysis', name: 'Data Analysis' },
   { id: 'digital-marketing', name: 'Digital Marketing' },
 ]
+
+function fetchStaff() {
+  return api.get('/admin/staff')
+}
 
 function initials(name = '') {
   return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
@@ -30,9 +34,8 @@ export default function StaffPage() {
   const isInstructorRole = roles.find((role) => role._id === form.roleId)?.name.toLowerCase() === 'instructor'
 
   async function loadStaff() {
-    setLoading(true)
     try {
-      const { data } = await api.get('/admin/staff')
+      const { data } = await fetchStaff()
       setStaff(data.staff)
       setRoles(data.roles)
       setError('')
@@ -43,7 +46,24 @@ export default function StaffPage() {
     }
   }
 
-  useEffect(() => { loadStaff() }, [])
+  useEffect(() => {
+    let active = true
+    fetchStaff()
+      .then(({ data }) => {
+        if (active) {
+          setStaff(data.staff)
+          setRoles(data.roles)
+          setError('')
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(getErrorMessage(requestError))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   const filteredStaff = staff.filter((person) => {
     const matchesQuery = `${person.name} ${person.email} ${person.role?.name || ''}`.toLowerCase().includes(query.toLowerCase())
@@ -76,6 +96,7 @@ export default function StaffPage() {
         await api.patch(`/admin/staff/${modal.person.id}`, updates)
       }
       setModal(null)
+      setLoading(true)
       await loadStaff()
     } catch (requestError) {
       setError(getErrorMessage(requestError))
@@ -88,6 +109,7 @@ export default function StaffPage() {
     if (!window.confirm(`Remove ${person.name}'s account? This cannot be undone.`)) return
     try {
       await api.delete(`/admin/staff/${person.id}`)
+      setLoading(true)
       await loadStaff()
     } catch (requestError) {
       setError(getErrorMessage(requestError))
@@ -97,6 +119,7 @@ export default function StaffPage() {
   async function toggleActive(person) {
     try {
       await api.patch(`/admin/staff/${person.id}`, { isActive: !person.isActive })
+      setLoading(true)
       await loadStaff()
     } catch (requestError) {
       setError(getErrorMessage(requestError))

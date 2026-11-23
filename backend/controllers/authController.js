@@ -1,9 +1,6 @@
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
-const Role = require("../models/Role");
 const User = require("../models/User");
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function serializeUser(user) {
   return {
@@ -41,42 +38,32 @@ async function login(req, res) {
   return res.json({ token: createToken(user), user: serializeUser(user) });
 }
 
-async function registerStudent(req, res) {
-  const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
-  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-  const password = typeof req.body.password === "string" ? req.body.password : "";
+async function changePassword(req, res) {
+  const currentPassword = typeof req.body.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword = typeof req.body.newPassword === "string" ? req.body.newPassword : "";
 
-  if (!name || name.length > 100) {
-    return res.status(400).json({ message: "Enter your full name (up to 100 characters)." });
+  if (!currentPassword) {
+    return res.status(400).json({ message: "Enter your current password." });
   }
-  if (!emailPattern.test(email) || email.length > 254) {
-    return res.status(400).json({ message: "Enter a valid email address." });
-  }
-  if (password.length < 10 || password.length > 128) {
-    return res.status(400).json({ message: "Password must be between 10 and 128 characters." });
-  }
-  if (await User.exists({ email })) {
-    return res.status(409).json({ message: "An account with that email already exists." });
+  if (newPassword.length < 10 || newPassword.length > 128) {
+    return res.status(400).json({ message: "New password must be between 10 and 128 characters." });
   }
 
-  const studentRole = await Role.findOne({ name: /^student$/i, isSystem: true });
-  if (!studentRole) {
-    throw new Error("The system Student role is not configured.");
+  const user = await User.findById(req.user._id).select("+password");
+  if (!user || !(await user.comparePassword(currentPassword))) {
+    return res.status(401).json({ message: "Your current password is incorrect." });
+  }
+  if (await user.comparePassword(newPassword)) {
+    return res.status(400).json({ message: "Choose a new password that differs from your current password." });
   }
 
-  const user = await User.create({
-    name,
-    email,
-    password: await bcrypt.hash(password, 12),
-    role: studentRole._id,
-  });
-  await user.populate("role");
-
-  return res.status(201).json({ token: createToken(user), user: serializeUser(user) });
+  user.password = await bcrypt.hash(newPassword, 12);
+  await user.save();
+  return res.json({ message: "Your password has been updated." });
 }
 
 function currentUser(req, res) {
   return res.json({ user: serializeUser(req.user) });
 }
 
-module.exports = { login, registerStudent, currentUser };
+module.exports = { login, changePassword, currentUser };

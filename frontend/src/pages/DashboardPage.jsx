@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
 import { Icon } from '../components/AppLayout'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { InstructorDashboardPage, StudentDashboardPage } from './StudentPages'
 
 function formatDate(value) {

@@ -39,7 +39,7 @@ export default function AssistantPage() {
     }
   }
 
-  function useSuggestion(suggestion) {
+  function setSuggestion(suggestion) {
     setInput(suggestion)
   }
 
@@ -62,7 +62,7 @@ export default function AssistantPage() {
               <p>I can help explain topics, plan research, and find relevant information about your courses.</p>
               <div className="assistant-suggestions">
                 {suggestions.map((suggestion) => (
-                  <button key={suggestion} type="button" onClick={() => useSuggestion(suggestion)}>
+                  <button key={suggestion} type="button" onClick={() => setSuggestion(suggestion)}>
                     {suggestion}
                   </button>
                 ))}

@@ -1,18 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import api from '../api/client'
-
-const AuthContext = createContext(null)
+import { AuthContext } from './context'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('campus-token')))
 
   useEffect(() => {
     const token = localStorage.getItem('campus-token')
-    if (!token) {
-      setLoading(false)
-      return
-    }
+    if (!token) return
 
     api.get('/auth/me')
       .then(({ data }) => setUser(data.user))
@@ -29,10 +25,9 @@ export function AuthProvider({ children }) {
     setUser(data.user)
   }
 
-  async function registerStudent(details) {
-    const { data } = await api.post('/auth/register', details)
-    localStorage.setItem('campus-token', data.token)
-    setUser(data.user)
+  async function changePassword(credentials) {
+    const { data } = await api.patch('/auth/password', credentials)
+    return data
   }
 
   function logout() {
@@ -44,7 +39,7 @@ export function AuthProvider({ children }) {
     user,
     loading,
     login,
-    registerStudent,
+    changePassword,
     logout,
     hasPermission: (permission) => user?.role?.permissions?.some(
       (granted) => granted === '*' || granted === permission,
@@ -52,10 +47,4 @@ export function AuthProvider({ children }) {
   }), [user, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) throw new Error('useAuth must be used inside AuthProvider')
-  return context
 }

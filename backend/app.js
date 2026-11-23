@@ -1,9 +1,11 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("node:path");
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const learningRoutes = require("./routes/learningRoutes");
 const chatRoutes = require("./routes/chatRoutes");
+const feesRoutes = require("./routes/feesRoutes");
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
@@ -19,6 +21,18 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/learning", learningRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api/fees", feesRoutes);
+
+if (process.env.NODE_ENV === "production") {
+  const frontendDirectory = path.join(__dirname, "..", "frontend", "dist");
+  app.use(express.static(frontendDirectory));
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path === "/api" || req.path.startsWith("/api/")) {
+      return next();
+    }
+    return res.sendFile(path.join(frontendDirectory, "index.html"));
+  });
+}
 
 app.use((req, res) => res.status(404).json({ message: "The requested resource was not found." }));
 app.use((error, req, res, next) => {

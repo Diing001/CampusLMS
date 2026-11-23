@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 import { Icon } from '../components/AppLayout'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 
 const blankRole = { name: '', description: '', permissions: [] }
+
+function fetchRoles() {
+  return api.get('/admin/roles')
+}
 
 export default function RolesPage() {
   const { hasPermission } = useAuth()
@@ -16,9 +20,8 @@ export default function RolesPage() {
   const [saving, setSaving] = useState(false)
 
   async function loadRoles() {
-    setLoading(true)
     try {
-      const { data } = await api.get('/admin/roles')
+      const { data } = await fetchRoles()
       setRoles(data.roles)
       setPermissions(data.permissions)
       setError('')
@@ -29,7 +32,24 @@ export default function RolesPage() {
     }
   }
 
-  useEffect(() => { loadRoles() }, [])
+  useEffect(() => {
+    let active = true
+    fetchRoles()
+      .then(({ data }) => {
+        if (active) {
+          setRoles(data.roles)
+          setPermissions(data.permissions)
+          setError('')
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(getErrorMessage(requestError))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   function openCreate() {
     setForm(blankRole)
@@ -60,6 +80,7 @@ export default function RolesPage() {
       if (modal.mode === 'create') await api.post('/admin/roles', form)
       else await api.patch(`/admin/roles/${modal.role._id}`, form)
       setModal(null)
+      setLoading(true)
       await loadRoles()
     } catch (requestError) {
       setError(getErrorMessage(requestError))
@@ -72,6 +93,7 @@ export default function RolesPage() {
     if (!window.confirm(`Delete the ${role.name} role? This cannot be undone.`)) return
     try {
       await api.delete(`/admin/roles/${role._id}`)
+      setLoading(true)
       await loadRoles()
     } catch (requestError) {
       setError(getErrorMessage(requestError))

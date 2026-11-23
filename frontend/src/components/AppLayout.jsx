@@ -1,9 +1,10 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 
 const navigation = [
   { label: 'Overview', path: '/', icon: 'grid', permission: 'dashboard.view' },
+  { label: 'Fee ledger', path: '/fee-ledger', icon: 'fees', permission: 'fees.view' },
   { label: 'Accounts', path: '/staff', icon: 'users', permission: 'staff.view' },
   { label: 'Roles & access', path: '/roles', icon: 'shield', permission: 'roles.view' },
 ]
@@ -15,8 +16,12 @@ const studentNavigation = [
   { label: 'Schedule', path: '/schedule', icon: 'calendar' },
   { label: 'Grades', path: '/grades', icon: 'chart' },
   { label: 'Resources', path: '/resources', icon: 'folder' },
+  { label: 'Fee arrears', path: '/fees', icon: 'fees' },
   { label: 'AI Assistant', path: '/assistant', icon: 'sparkles' },
+  { label: 'Change password', path: '/change-password', icon: 'shield' },
 ]
+
+const passwordNavigation = { label: 'Change password', path: '/change-password', icon: 'shield' }
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -35,6 +40,7 @@ function Icon({ name, size = 20 }) {
     chart: <><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-6" /></>,
     folder: <><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M3 10h18" /></>,
     sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z" /></>,
+    fees: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /><path d="M16 13v4M14 15h4" /></>,
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }
@@ -43,10 +49,11 @@ export { Icon }
 
 export default function AppLayout() {
   const { user, logout, hasPermission } = useAuth()
-  const isLearningRole = ['student', 'instructor'].includes(user?.role?.name?.toLowerCase())
+  const roleName = user?.role?.name?.toLowerCase()
+  const isLearningRole = ['student', 'instructor'].includes(roleName)
   const visibleNavigation = isLearningRole
-    ? studentNavigation
-    : navigation.filter((item) => hasPermission(item.permission))
+    ? studentNavigation.filter((item) => item.path !== '/fees' || roleName === 'student')
+    : [...navigation.filter((item) => hasPermission(item.permission)), passwordNavigation]
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()

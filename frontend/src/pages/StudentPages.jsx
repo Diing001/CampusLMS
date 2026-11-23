@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import api, { getErrorMessage } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { Icon } from '../components/AppLayout'
 
 const courses = [
@@ -143,29 +143,36 @@ function LearningContentSection({ page, user, courseId }) {
   const fileInput = useRef(null)
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedContentKey, setLoadedContentKey] = useState(null)
   const [saving, setSaving] = useState(false)
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [form, setForm] = useState({ title: '', description: '', url: '', date: '', location: '' })
   const activeCourseId = courseId || user?.courseId
   const courseName = courses.find((course) => course.id === activeCourseId)?.name
+  const contentKey = `${details.type || ''}:${activeCourseId || ''}`
+  const loading = Boolean(details.type) && loadedContentKey !== contentKey
 
   useEffect(() => {
-    if (!details.type) {
-      setLoading(false)
-      return
-    }
+    if (!details.type) return
 
-    setLoading(true)
+    let active = true
     api.get('/learning/content', { params: { type: details.type, ...(activeCourseId ? { courseId: activeCourseId } : {}) } })
       .then(({ data }) => {
-        setItems(data.items)
-        setError('')
+        if (active) {
+          setItems(data.items)
+          setError('')
+        }
       })
-      .catch((requestError) => setError(getErrorMessage(requestError)))
-      .finally(() => setLoading(false))
-  }, [details.type, activeCourseId])
+      .catch((requestError) => {
+        if (active) setError(getErrorMessage(requestError))
+      })
+      .finally(() => {
+        if (active) setLoadedContentKey(contentKey)
+      })
+
+    return () => { active = false }
+  }, [details.type, activeCourseId, contentKey])
 
   useEffect(() => () => {
     if (preview?.url) window.URL.revokeObjectURL(preview.url)

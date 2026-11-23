@@ -38,7 +38,7 @@ function validateRoleInput(body, actorPermissions) {
   if (name.toLowerCase() === "administrator") {
     return { error: "That role name is reserved." };
   }
-  if (["student", "instructor"].includes(name.toLowerCase())) {
+  if (["student", "instructor", "bursar"].includes(name.toLowerCase())) {
     return { error: "That role name is reserved for a system role." };
   }
   if (!actorPermissions.includes("*") && permissions.some((permission) => !actorPermissions.includes(permission))) {
@@ -53,7 +53,7 @@ function canAssignRole(actor, role) {
 }
 
 function isAssignableRole(role) {
-  return !role.isSystem || /^(student|instructor)$/i.test(role.name);
+  return !role.isSystem || /^(student|instructor|bursar)$/i.test(role.name);
 }
 
 function isInstructorRole(role) {
@@ -125,7 +125,7 @@ async function deleteRole(req, res) {
 async function listStaff(req, res) {
   const staff = await User.find().sort({ createdAt: -1 }).populate("role");
   const roles = await Role.find({
-    $or: [{ isSystem: false }, { name: /^(student|instructor)$/i, isSystem: true }],
+    $or: [{ isSystem: false }, { name: /^(student|instructor|bursar)$/i, isSystem: true }],
   }).sort({ name: 1 }).lean();
   return res.json({ staff: staff.map(serializeStaff), roles });
 }
