@@ -74,7 +74,7 @@ function CourseCatalog({ courseId, isInstructor = false }) {
       <div className="student-section-heading">
         <div>
           <span className="eyebrow">{isInstructor ? 'YOUR TEACHING' : 'LEARN SOMETHING NEW'}</span>
-          <h2 id="student-courses-title">{isInstructor ? 'Your assigned course' : 'Courses at Inua Jamii Campus'}</h2>
+          <h2 id="student-courses-title">{isInstructor ? 'Your assigned course' : 'Courses at Arel Campus'}</h2>
         </div>
         <span className="student-course-count">{visibleCourses.length} {visibleCourses.length === 1 ? 'course' : 'courses'}</span>
       </div>
@@ -104,7 +104,7 @@ export function StudentDashboardPage({ name }) {
         <div>
           <span className="eyebrow light-eyebrow"><span /> YOUR LEARNING SPACE</span>
           <h1>Welcome back, {firstName}.</h1>
-          <p>Find your next step and explore the courses offered at Inua Jamii Campus.</p>
+          <p>Find your next step and explore the courses offered at Arel Campus.</p>
         </div>
         <div className="student-welcome-mark" aria-hidden="true">A</div>
       </section>
@@ -136,16 +136,6 @@ function formatDate(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
-function formatDay(value) {
-  if (!value) return ''
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }).format(new Date(value))
-}
-
-function formatCourseDate(value) {
-  if (!value) return ''
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' }).format(new Date(value))
-}
-
 function LearningContentSection({ page, user, courseId }) {
   const details = pageDetails[page]
   const isInstructor = user?.role?.name?.toLowerCase() === 'instructor'
@@ -155,7 +145,6 @@ function LearningContentSection({ page, user, courseId }) {
   const [error, setError] = useState('')
   const [loadedContentKey, setLoadedContentKey] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [form, setForm] = useState({ title: '', description: '', url: '', date: '', location: '' })
@@ -193,7 +182,6 @@ function LearningContentSection({ page, user, courseId }) {
     event.preventDefault()
     setSaving(true)
     setError('')
-    setMessage('')
     try {
       let payload
       let endpoint = '/learning/content'
@@ -217,9 +205,6 @@ function LearningContentSection({ page, user, courseId }) {
       }
       const { data } = await api.post(endpoint, payload, config)
       setItems((current) => [...current, data.item].sort((a, b) => new Date(a.date || a.createdAt) - new Date(b.date || b.createdAt)))
-      if (isSyllabus) {
-        setMessage(`Syllabus analyzed. A 39-week course plan with three lessons and a quiz each week is ready, starting ${formatDay(data.plan.startDate)}.`)
-      }
       setForm({ title: '', description: '', url: '', date: '', location: '' })
       setFile(null)
       if (fileInput.current) fileInput.current.value = ''
@@ -287,20 +272,19 @@ function LearningContentSection({ page, user, courseId }) {
       {isInstructor && (
         <form className="panel learning-editor" onSubmit={handleSubmit}>
           <div className="panel-heading">
-            <div><span className="eyebrow">TEACHING TOOLS</span><h3>{isSyllabus ? 'Upload course syllabus' : `Add ${details.title.toLowerCase().replace(/s$/, '')}`}</h3></div>
+            <div><span className="eyebrow">TEACHING TOOLS</span><h3>{isSyllabus ? 'Add syllabus content' : `Add ${details.title.toLowerCase().replace(/s$/, '')}`}</h3></div>
             {courseName && <span className="role-pill">{courseName}</span>}
           </div>
           <div className="learning-editor-fields">
             <label>Title<input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} maxLength="120" required /></label>
             <label>Description<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} maxLength="2000" rows="3" /></label>
             {(details.type === 'resource' || isSyllabus) && <label>{isSyllabus ? 'Material link (optional)' : 'Material link'}<input type="url" value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} required={details.type === 'resource'} placeholder="https://..." /></label>}
-            {isSyllabus && <label>Syllabus file<input ref={fileInput} type="file" accept=".pdf,.docx,.txt" onChange={(event) => setFile(event.target.files?.[0] || null)} required /><span className="field-note">Upload a text-based PDF, DOCX, or TXT file (up to 25 MB). Its extracted text is sent to the configured AI service to create the weekly lessons and quizzes.</span></label>}
-            {['class', 'assignment'].includes(details.type) && <label>{details.type === 'class' ? 'Class date and time' : 'Due date'}<input type="datetime-local" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>}
+            {isSyllabus && <label>File (optional)<input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.mov,.mp3,.m4a,.wav,.txt,.doc,.docx,.ppt,.pptx" onChange={(event) => setFile(event.target.files?.[0] || null)} /><span className="field-note">PDF, image, video, audio, text, Word, or PowerPoint; up to 250 MB. Add a file, a link, or both.</span></label>}
+            {details.type !== 'resource' && <label>{details.type === 'class' ? 'Class date and time' : 'Due date'}<input type="datetime-local" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} required /></label>}
             {details.type === 'class' && <label>Location<input value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} maxLength="120" placeholder="Room or meeting link" /></label>}
           </div>
           {error && <div className="form-alert" role="alert">{error}</div>}
-          {message && <div className="fee-success" role="status">{message}</div>}
-          <div className="learning-editor-actions"><button className="button button-primary" disabled={saving}>{saving ? (isSyllabus ? 'Analyzing syllabus…' : 'Saving…') : isSyllabus ? 'Generate weekly plan' : `Share ${details.title.toLowerCase().replace(/s$/, '')}`}</button></div>
+          <div className="learning-editor-actions"><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : `Share ${details.title.toLowerCase().replace(/s$/, '')}`}</button></div>
         </form>
       )}
       {!isInstructor && error && <div className="form-alert" role="alert">{error}</div>}
@@ -347,213 +331,6 @@ function LearningContentSection({ page, user, courseId }) {
   )
 }
 
-function WeeklyLearningSection({ page, user }) {
-  const isInstructor = user?.role?.name?.toLowerCase() === 'instructor'
-  const [plans, setPlans] = useState([])
-  const [results, setResults] = useState([])
-  const [currentWeek, setCurrentWeek] = useState(null)
-  const [answers, setAnswers] = useState({})
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [savingPlan, setSavingPlan] = useState('')
-  const details = pageDetails[page]
-
-  useEffect(() => {
-    let active = true
-    const request = page === 'grades' ? api.get('/learning/results') : api.get('/learning/plans')
-    request
-      .then(({ data }) => {
-        if (!active) return
-        if (page === 'grades') setResults(data.results)
-        else {
-          setPlans(data.plans)
-          setCurrentWeek(data.currentWeek)
-        }
-        setError('')
-      })
-      .catch((requestError) => {
-        if (active) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => { active = false }
-  }, [page])
-
-  function updateAnswer(planId, questionId, selectedOption) {
-    setAnswers((current) => ({
-      ...current,
-      [planId]: { ...current[planId], [questionId]: selectedOption },
-    }))
-  }
-
-  async function submitQuiz(event, plan, week) {
-    event.preventDefault()
-    const selected = answers[plan.id] || {}
-    if (week.assignment.questions.some((question) => selected[question.id] === undefined)) {
-      setError('Answer every question before submitting the quiz.')
-      return
-    }
-
-    setSavingPlan(plan.id)
-    setError('')
-    setNotice('')
-    try {
-      const { data } = await api.post(`/learning/plans/${plan.id}/weeks/${week.weekNumber}/submit`, {
-        answers: week.assignment.questions.map((question) => ({
-          questionId: question.id,
-          selectedOption: selected[question.id],
-        })),
-      })
-      setNotice(`${data.message} Your score is ${data.submission.score}/${data.submission.maxScore}.`)
-      const { data: updated } = await api.get('/learning/plans')
-      setPlans(updated.plans)
-      setCurrentWeek(updated.currentWeek)
-      setAnswers((current) => {
-        const remaining = { ...current }
-        delete remaining[plan.id]
-        return remaining
-      })
-    } catch (requestError) {
-      setError(getErrorMessage(requestError))
-    } finally {
-      setSavingPlan('')
-    }
-  }
-
-  if (loading) {
-    return <div className="panel table-message"><span className="spinner" /> Loading {details.title.toLowerCase()}</div>
-  }
-
-  if (page === 'grades') {
-    return (
-      <section className="panel weekly-panel">
-        <div className="panel-heading"><div><span className="eyebrow">{isInstructor ? 'YOUR COURSE' : 'YOUR RESULTS'}</span><h3>{isInstructor ? 'Submitted quiz results' : 'Marked assignments'}</h3></div><span className="count-chip">{results.length}</span></div>
-        {error && <div className="form-alert" role="alert">{error}</div>}
-        {results.length ? (
-          <div className="weekly-result-list">
-            {results.map((result) => (
-              <article className="weekly-result" key={result.id}>
-                <div><strong>{result.assignmentTitle}</strong><span>{courses.find((course) => course.id === result.courseId)?.name || 'Course'} · Week {result.weekNumber}</span>{isInstructor && result.student && <span>{result.student.name} · {result.student.email}</span>}</div>
-                <strong className="weekly-score">{result.score}/{result.maxScore}</strong>
-                <time dateTime={result.markedAt}>{formatCourseDate(result.markedAt)} EAT</time>
-              </article>
-            ))}
-          </div>
-        ) : <div className="empty-state compact-empty"><div className="empty-mark"><Icon name={details.icon} /></div><strong>No marked results yet</strong><span>{isInstructor ? 'Student quiz submissions will appear here after they are marked.' : 'Your quiz results will appear here after you submit an assignment.'}</span></div>}
-      </section>
-    )
-  }
-
-  if (error && !plans.length) return <div className="form-alert" role="alert">{error}</div>
-  if (!plans.length) {
-    return <section className="panel student-coming-soon"><h2>No weekly course plan yet</h2><p>{isInstructor ? 'Upload your course syllabus to generate the weekly schedule and quizzes.' : 'Your instructors have not uploaded a syllabus yet. Your weekly schedule and quizzes will appear here when it is ready.'}</p></section>
-  }
-
-  const weekGroups = new Map()
-  for (const plan of plans) {
-    for (const week of plan.weeks) {
-      if (!weekGroups.has(week.weekNumber)) weekGroups.set(week.weekNumber, { weekNumber: week.weekNumber, startDate: week.startDate, endDate: week.endDate, lessons: [], assignments: [] })
-      const group = weekGroups.get(week.weekNumber)
-      group.lessons.push(...week.lessons.map((lesson) => ({ ...lesson, courseId: plan.courseId })))
-      group.assignments.push({ plan, week })
-    }
-  }
-  const weeks = [...weekGroups.values()].sort((a, b) => a.weekNumber - b.weekNumber)
-  for (const week of weeks) week.lessons.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))
-
-  function renderLessons(lessons) {
-    return (
-      <div className="weekly-lesson-list">
-        {lessons.map((lesson) => (
-          <article className="weekly-lesson" key={`${lesson.courseId}-${lesson.id}`}>
-            <time dateTime={lesson.scheduledAt}>{formatCourseDate(lesson.scheduledAt)} EAT</time>
-            <div><span className="learning-course-name">{courses.find((course) => course.id === lesson.courseId)?.name || 'Course'}</span><strong>{lesson.title}</strong><p>{lesson.description}</p></div>
-          </article>
-        ))}
-      </div>
-    )
-  }
-
-  return (
-    <div className="weekly-learning">
-      {error && <div className="form-alert" role="alert">{error}</div>}
-      {notice && <div className="fee-success" role="status">{notice}</div>}
-      {page === 'schedule' ? (
-        isInstructor ? (
-          <div className="weekly-panel-list">
-            {weeks.map((week, index) => (
-              <details className="panel weekly-week" key={week.weekNumber} open={index === 0}>
-                <summary><strong>Week {week.weekNumber}</strong><span>{formatDay(week.startDate)} – {formatDay(week.endDate)}</span></summary>
-                {renderLessons(week.lessons)}
-              </details>
-            ))}
-          </div>
-        ) : (
-          <section className="panel weekly-panel">
-            <div className="panel-heading"><div><span className="eyebrow">YOUR UNLOCKED WEEK</span><h3>Week {currentWeek} schedule</h3></div><span className="count-chip">{weeks[0]?.lessons.length || 0} classes</span></div>
-            {renderLessons(weeks[0]?.lessons || [])}
-            <p className="weekly-unlock-note">Submit this week's quiz for each course to unlock the next week's schedule.</p>
-          </section>
-        )
-      ) : isInstructor ? (
-        <div className="weekly-panel-list">
-          {weeks.map((week, index) => (
-            <details className="panel weekly-week" key={week.weekNumber} open={index === 0}>
-              <summary><strong>Week {week.weekNumber} quizzes</strong><span>{week.assignments.length} course assignment{week.assignments.length === 1 ? '' : 's'}</span></summary>
-              {week.assignments.map(({ plan, week: courseWeek }) => (
-                <article className="weekly-instructor-quiz" key={plan.id}>
-                  <span className="learning-course-name">{courses.find((course) => course.id === plan.courseId)?.name || 'Course'}</span>
-                  <strong>{courseWeek.assignment.title}</strong>
-                  <p>{courseWeek.assignment.description}</p>
-                  <ol>{courseWeek.assignment.questions.map((question) => (
-                    <li key={question.id}>
-                      {question.prompt}
-                      <ul>{question.options.map((option, optionIndex) => <li className={optionIndex === question.correctAnswerIndex ? 'weekly-correct-answer' : ''} key={optionIndex}>{option}{optionIndex === question.correctAnswerIndex ? ' (answer)' : ''}</li>)}</ul>
-                    </li>
-                  ))}</ol>
-                </article>
-              ))}
-            </details>
-          ))}
-        </div>
-      ) : (
-        <div className="weekly-panel-list">
-          {weeks.flatMap((week) => week.assignments.map(({ plan, week: courseWeek }) => {
-            const submission = courseWeek.assignment.submission
-            const selected = answers[plan.id] || {}
-            return (
-              <section className="panel weekly-panel" key={`${plan.id}-${week.weekNumber}`}>
-                <div className="panel-heading"><div><span className="eyebrow">{courses.find((course) => course.id === plan.courseId)?.name || 'COURSE'} · WEEK {week.weekNumber}</span><h3>{courseWeek.assignment.title}</h3></div><span className="learning-item-date">Due {formatCourseDate(courseWeek.assignment.dueAt)} EAT</span></div>
-                <p className="weekly-assignment-description">{courseWeek.assignment.description}</p>
-                {submission ? (
-                  <div className="fee-success" role="status">Submitted and marked: {submission.score}/{submission.maxScore}.</div>
-                ) : (
-                  <form className="weekly-quiz-form" onSubmit={(event) => submitQuiz(event, plan, courseWeek)}>
-                    {courseWeek.assignment.questions.map((question, questionIndex) => (
-                      <fieldset className="weekly-question" key={question.id}>
-                        <legend>{questionIndex + 1}. {question.prompt}</legend>
-                        {question.options.map((option, optionIndex) => (
-                          <label className="weekly-option" key={optionIndex}>
-                            <input type="radio" name={`${plan.id}-${question.id}`} checked={selected[question.id] === optionIndex} onChange={() => updateAnswer(plan.id, question.id, optionIndex)} />
-                            <span>{option}</span>
-                          </label>
-                        ))}
-                      </fieldset>
-                    ))}
-                    <button className="button button-primary" type="submit" disabled={savingPlan === plan.id}>{savingPlan === plan.id ? 'Submitting…' : 'Submit quiz'}</button>
-                  </form>
-                )}
-              </section>
-            )
-          }))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 export function StudentSectionPage({ page }) {
   const { user } = useAuth()
   const { courseId } = useParams()
@@ -566,31 +343,10 @@ export function StudentSectionPage({ page }) {
           <div>
             <span className="eyebrow">{isInstructor ? 'YOUR TEACHING' : 'YOUR LEARNING'}</span>
             <h1>{isInstructor ? 'My Course' : 'My Courses'}</h1>
-            <p>{isInstructor ? 'View the course assigned to you.' : 'Explore the courses offered at Inua Jamii Campus.'}</p>
+            <p>{isInstructor ? 'View the course assigned to you.' : 'Explore the courses offered at Arel Campus.'}</p>
           </div>
         </section>
         <CourseCatalog courseId={user?.courseId} isInstructor={isInstructor} />
-      </div>
-    )
-  }
-
-  if (['schedule', 'assignments', 'grades'].includes(page)) {
-    const details = pageDetails[page]
-    return (
-      <div className="page-stack student-page">
-        <section className="page-intro">
-          <div>
-            <span className="eyebrow">{user?.role?.name?.toLowerCase() === 'instructor' ? 'YOUR TEACHING' : 'YOUR LEARNING'}</span>
-            <h1>{details.title}</h1>
-            <p>{details.description}</p>
-          </div>
-        </section>
-        {page === 'grades' ? <WeeklyLearningSection page={page} user={user} /> : (
-          <>
-            <WeeklyLearningSection page={page} user={user} />
-            <LearningContentSection page={page} user={user} />
-          </>
-        )}
       </div>
     )
   }

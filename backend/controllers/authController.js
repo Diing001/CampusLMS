@@ -73,7 +73,7 @@ async function requestPasswordReset(req, res) {
     await transport.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to: user.email,
-      subject: "Your Inua Jamii Campus password reset code",
+      subject: "Your Arel Campus password reset code",
       text: `Your password reset code is ${code}. It expires in 15 minutes.`,
       html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>This code expires in 15 minutes.</p>`,
     });
