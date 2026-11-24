@@ -48,12 +48,12 @@ export default function AssistantPage() {
       <section className="page-intro assistant-intro">
         <div>
           <span className="eyebrow">YOUR LEARNING COMPANION</span>
-          <h1>AI Assistant</h1>
+          <h1>Inua AI</h1>
           <p>Ask about your campus courses or get help exploring a research topic.</p>
         </div>
       </section>
 
-      <section className="assistant-panel" aria-label="AI chat">
+      <section className="assistant-panel" aria-label="Inua AI chat">
         <div className="assistant-messages" aria-live="polite">
           {messages.length === 0 ? (
             <div className="assistant-welcome">
@@ -71,7 +71,7 @@ export default function AssistantPage() {
           ) : (
             messages.map((message, index) => (
               <div className={`assistant-message assistant-message-${message.role}`} key={`${index}-${message.role}`}>
-                <span className="assistant-message-label">{message.role === 'user' ? 'You' : 'AI Assistant'}</span>
+                <span className="assistant-message-label">{message.role === 'user' ? 'You' : 'Inua AI'}</span>
                 <p>{message.content}</p>
               </div>
             ))

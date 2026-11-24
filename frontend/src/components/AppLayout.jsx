@@ -17,7 +17,7 @@ const studentNavigation = [
   { label: 'Grades', path: '/grades', icon: 'chart' },
   { label: 'Resources', path: '/resources', icon: 'folder' },
   { label: 'Fee arrears', path: '/fees', icon: 'fees' },
-  { label: 'AI Assistant', path: '/assistant', icon: 'sparkles' },
+  { label: 'Inua AI', path: '/assistant', icon: 'sparkles' },
   { label: 'Change password', path: '/change-password', icon: 'shield' },
 ]
 
@@ -69,8 +69,8 @@ export default function AppLayout() {
     <div className="app-shell">
       <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
-          <div className="brand-mark">A</div>
-          <div><strong>arel campus</strong><span>LEARNING MANAGEMENT</span></div>
+          <img className="brand-mark-image" src="/inua-j-favicon.svg" alt="" />
+          <div><strong>Inua Jamii Campus</strong><span>LEARNING MANAGEMENT</span></div>
           <button className="icon-button mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><Icon name="close" /></button>
         </div>
         <div className="nav-caption">WORKSPACE</div>
@@ -85,7 +85,7 @@ export default function AppLayout() {
         <div className="sidebar-bottom">
           <div className="secure-note"><span className="secure-dot" /><span>Secure workspace<br /><small>Role-based access enabled</small></span></div>
           <button className="nav-link signout-link" onClick={handleLogout}><Icon name="logout" /><span>Sign out</span></button>
-          <div className="sidebar-version">AREL CAMPUS <span>·</span> LEARNING SYSTEM</div>
+          <div className="sidebar-version">INUA JAMII CAMPUS <span>·</span> LEARNING SYSTEM</div>
         </div>
       </aside>
       {menuOpen && <button className="mobile-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}

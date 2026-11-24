@@ -18,6 +18,8 @@ const userSchema = new mongoose.Schema(
     courseId: { type: String, enum: COURSE_IDS, sparse: true, unique: true },
     isActive: { type: Boolean, default: true },
     lastLoginAt: { type: Date, default: null },
+    passwordResetCodeHash: { type: String, default: null, select: false },
+    passwordResetExpiresAt: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 );

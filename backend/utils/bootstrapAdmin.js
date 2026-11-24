@@ -45,13 +45,21 @@ async function bootstrapAdmin() {
   if (!instructorRole) {
     instructorRole = await Role.create({
       name: "Instructor",
-      description: "Teaches one of the courses offered at Arel Campus.",
+      description: "Teaches one of the courses offered at Inua Jamii Campus.",
       permissions: [],
       isSystem: true,
     });
-  } else if (instructorRole.permissions.length > 0) {
-    instructorRole.permissions = [];
-    await instructorRole.save();
+  } else {
+    let instructorRoleChanged = false;
+    if (instructorRole.permissions.length > 0) {
+      instructorRole.permissions = [];
+      instructorRoleChanged = true;
+    }
+    if (instructorRole.description !== "Teaches one of the courses offered at Inua Jamii Campus.") {
+      instructorRole.description = "Teaches one of the courses offered at Inua Jamii Campus.";
+      instructorRoleChanged = true;
+    }
+    if (instructorRoleChanged) await instructorRole.save();
   }
 
   let bursarRole = await Role.findOne({ name: /^bursar$/i });
