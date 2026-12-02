@@ -11,6 +11,8 @@ import { StudentSectionPage } from './pages/StudentPages'
 import AssistantPage from './pages/AssistantPage'
 import { FeeArrearsPage, FeeLedgerPage } from './pages/FeesPages'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import DiscussionPage from './pages/DiscussionPage'
+import AttendancePage from './pages/AttendancePage'
 
 function AppRoutes() {
   const { user } = useAuth()
@@ -28,6 +30,8 @@ function AppRoutes() {
           <Route path="courses/:courseId" element={<StudentSectionPage page="syllabus" />} />
           <Route path="assignments" element={<StudentSectionPage page="assignments" />} />
           <Route path="schedule" element={<StudentSectionPage page="schedule" />} />
+          <Route path="attendance" element={<AttendancePage />} />
+          <Route path="discussions" element={<DiscussionPage />} />
           <Route path="grades" element={<StudentSectionPage page="grades" />} />
           <Route path="resources" element={<StudentSectionPage page="resources" />} />
           <Route path="fees" element={<FeeArrearsPage />} />

@@ -45,7 +45,7 @@ async function bootstrapAdmin() {
   if (!instructorRole) {
     instructorRole = await Role.create({
       name: "Instructor",
-      description: "Teaches one of the courses offered at Arel Campus.",
+      description: "Teaches one of the courses offered at Inua Jamii Campus.",
       permissions: [],
       isSystem: true,
     });

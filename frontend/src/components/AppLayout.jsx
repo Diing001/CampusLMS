@@ -14,10 +14,12 @@ const studentNavigation = [
   { label: 'My Courses', path: '/courses', icon: 'book' },
   { label: 'Assignments', path: '/assignments', icon: 'clipboard' },
   { label: 'Schedule', path: '/schedule', icon: 'calendar' },
+  { label: 'Attendance', path: '/attendance', icon: 'attendance', instructorOnly: true },
+  { label: 'Discussion Group', path: '/discussions', icon: 'discussion', studentOnly: true },
   { label: 'Grades', path: '/grades', icon: 'chart' },
   { label: 'Resources', path: '/resources', icon: 'folder' },
   { label: 'Fee arrears', path: '/fees', icon: 'fees' },
-  { label: 'AI Assistant', path: '/assistant', icon: 'sparkles' },
+  { label: 'Inua AI', path: '/assistant', icon: 'sparkles' },
   { label: 'Change password', path: '/change-password', icon: 'shield' },
 ]
 
@@ -40,6 +42,8 @@ function Icon({ name, size = 20 }) {
     chart: <><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-6" /></>,
     folder: <><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M3 10h18" /></>,
     sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z" /></>,
+    discussion: <><path d="M21 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z" /><path d="M8 8h8M8 12h5" /></>,
+    attendance: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 9h18M8 13l2 2 5-5" /></>,
     fees: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /><path d="M16 13v4M14 15h4" /></>,
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
@@ -52,7 +56,10 @@ export default function AppLayout() {
   const roleName = user?.role?.name?.toLowerCase()
   const isLearningRole = ['student', 'instructor'].includes(roleName)
   const visibleNavigation = isLearningRole
-    ? studentNavigation.filter((item) => item.path !== '/fees' || roleName === 'student')
+    ? studentNavigation.filter((item) =>
+      (item.path !== '/fees' || roleName === 'student') &&
+      (!item.studentOnly || roleName === 'student') &&
+      (!item.instructorOnly || roleName === 'instructor'))
     : [...navigation.filter((item) => hasPermission(item.permission)), passwordNavigation]
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
@@ -69,8 +76,8 @@ export default function AppLayout() {
     <div className="app-shell">
       <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
-          <div className="brand-mark">A</div>
-          <div><strong>arel campus</strong><span>LEARNING MANAGEMENT</span></div>
+          <img className="brand-mark" src="/inua-j-favicon.svg" alt="" />
+          <div><strong>Inua Jamii Campus</strong><span>LEARNING MANAGEMENT</span></div>
           <button className="icon-button mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><Icon name="close" /></button>
         </div>
         <div className="nav-caption">WORKSPACE</div>
@@ -85,7 +92,7 @@ export default function AppLayout() {
         <div className="sidebar-bottom">
           <div className="secure-note"><span className="secure-dot" /><span>Secure workspace<br /><small>Role-based access enabled</small></span></div>
           <button className="nav-link signout-link" onClick={handleLogout}><Icon name="logout" /><span>Sign out</span></button>
-          <div className="sidebar-version">AREL CAMPUS <span>·</span> LEARNING SYSTEM</div>
+          <div className="sidebar-version">INUA JAMII CAMPUS <span>·</span> LEARNING SYSTEM</div>
         </div>
       </aside>
       {menuOpen && <button className="mobile-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close navigation" />}

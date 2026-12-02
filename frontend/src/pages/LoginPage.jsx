@@ -96,7 +96,7 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-showcase">
-        <div className="login-brand"><div className="brand-mark">A</div><strong>arel campus</strong></div>
+        <div className="login-brand"><img className="brand-mark" src="/inua-j-favicon.svg" alt="" /><strong>Inua Jamii Campus</strong></div>
         <div className="showcase-content">
           <span className="eyebrow light-eyebrow"><span /> LEARNING, IN SYNC</span>
           <h1>Everything your campus needs.<br /><em>One clear view.</em></h1>
@@ -107,7 +107,7 @@ export default function LoginPage() {
       </section>
       <section className="login-panel">
         <div className="login-form-wrap">
-          <div className="mobile-login-brand"><div className="brand-mark">A</div><strong>arel campus</strong></div>
+          <div className="mobile-login-brand"><img className="brand-mark" src="/inua-j-favicon.svg" alt="" /><strong>Inua Jamii Campus</strong></div>
           <div className="login-heading">
             <span className="eyebrow">CAMPUS ACCOUNT</span>
             <h2>Welcome back</h2>
@@ -147,7 +147,7 @@ export default function LoginPage() {
           )}
           <div className="login-security"><span className="security-lock">◇</span><span>Your sign-in is protected with secure, role-based access.</span></div>
         </div>
-        <div className="login-copyright">© {new Date().getFullYear()} Arel Campus <span>·</span> LEARNING SYSTEM</div>
+        <div className="login-copyright">© {new Date().getFullYear()} Inua Jamii Campus <span>·</span> LEARNING SYSTEM</div>
       </section>
     </main>
   )

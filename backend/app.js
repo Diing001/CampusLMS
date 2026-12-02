@@ -6,6 +6,9 @@ const adminRoutes = require("./routes/adminRoutes");
 const learningRoutes = require("./routes/learningRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const feesRoutes = require("./routes/feesRoutes");
+const discussion = require("./controllers/discussionController");
+const { authenticate } = require("./middleware/auth");
+const attendance = require("./controllers/attendanceController");
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
@@ -22,6 +25,12 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/learning", learningRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/fees", feesRoutes);
+app.get("/api/discussions/posts", authenticate, discussion.requireStudent, discussion.listPosts);
+app.post("/api/discussions/posts", authenticate, discussion.requireStudent, discussion.createPost);
+app.post("/api/discussions/posts/:postId/replies", authenticate, discussion.requireStudent, discussion.addReply);
+app.delete("/api/discussions/posts/:postId", authenticate, discussion.requireStudent, discussion.deletePost);
+app.get("/api/attendance", authenticate, attendance.requireInstructor, attendance.listAttendance);
+app.post("/api/attendance", authenticate, attendance.requireInstructor, attendance.saveAttendance);
 
 if (process.env.NODE_ENV === "production") {
   const frontendDirectory = path.join(__dirname, "..", "frontend", "dist");

@@ -74,7 +74,7 @@ function CourseCatalog({ courseId, isInstructor = false }) {
       <div className="student-section-heading">
         <div>
           <span className="eyebrow">{isInstructor ? 'YOUR TEACHING' : 'LEARN SOMETHING NEW'}</span>
-          <h2 id="student-courses-title">{isInstructor ? 'Your assigned course' : 'Courses at Arel Campus'}</h2>
+          <h2 id="student-courses-title">{isInstructor ? 'Your assigned course' : 'Courses at Inua Jamii Campus'}</h2>
         </div>
         <span className="student-course-count">{visibleCourses.length} {visibleCourses.length === 1 ? 'course' : 'courses'}</span>
       </div>
@@ -104,9 +104,9 @@ export function StudentDashboardPage({ name }) {
         <div>
           <span className="eyebrow light-eyebrow"><span /> YOUR LEARNING SPACE</span>
           <h1>Welcome back, {firstName}.</h1>
-          <p>Find your next step and explore the courses offered at Arel Campus.</p>
+          <p>Find your next step and explore the courses offered at Inua Jamii Campus.</p>
         </div>
-        <div className="student-welcome-mark" aria-hidden="true">A</div>
+        <img className="student-welcome-mark" src="/inua-j-favicon.svg" alt="" aria-hidden="true" />
       </section>
       <CourseCatalog />
     </div>
@@ -124,7 +124,7 @@ export function InstructorDashboardPage({ name, courseId }) {
           <h1>Welcome back, {firstName}.</h1>
           <p>Manage your course materials, assignments, and upcoming classes.</p>
         </div>
-        <div className="student-welcome-mark" aria-hidden="true">A</div>
+        <img className="student-welcome-mark" src="/inua-j-favicon.svg" alt="" aria-hidden="true" />
       </section>
       <CourseCatalog courseId={courseId} isInstructor />
     </div>
@@ -134,6 +134,85 @@ export function InstructorDashboardPage({ name, courseId }) {
 function formatDate(value) {
   if (!value) return ''
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function toDateKey(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function ScheduleCalendar({ items }) {
+  const [month, setMonth] = useState(() => {
+    const next = new Date()
+    next.setDate(1)
+    next.setHours(0, 0, 0, 0)
+    return next
+  })
+
+  const year = month.getFullYear()
+  const monthIndex = month.getMonth()
+  const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(month)
+  const firstDay = new Date(year, monthIndex, 1)
+  const gridStart = new Date(year, monthIndex, 1 - firstDay.getDay())
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart)
+    date.setDate(gridStart.getDate() + index)
+    return date
+  })
+  const eventsByDay = items.reduce((calendar, item) => {
+    if (!item.date) return calendar
+    const key = toDateKey(item.date)
+    if (!calendar[key]) calendar[key] = []
+    calendar[key].push(item)
+    return calendar
+  }, {})
+
+  function changeMonth(offset) {
+    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1))
+  }
+
+  return (
+    <section className="panel schedule-calendar" aria-label="Class schedule calendar">
+      <div className="panel-heading schedule-calendar-heading">
+        <div><span className="eyebrow">CLASS CALENDAR</span><h3>{monthName}</h3></div>
+        <div className="calendar-navigation">
+          <button type="button" className="icon-button calendar-nav-button" onClick={() => changeMonth(-1)} aria-label="Previous month">‹</button>
+          <button type="button" className="calendar-today-button" onClick={() => {
+            const today = new Date()
+            setMonth(new Date(today.getFullYear(), today.getMonth(), 1))
+          }}>Today</button>
+          <button type="button" className="icon-button calendar-nav-button" onClick={() => changeMonth(1)} aria-label="Next month">›</button>
+        </div>
+      </div>
+      <div className="calendar-weekdays" aria-hidden="true">
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}
+      </div>
+      <div className="calendar-grid">
+        {days.map((date) => {
+          const key = toDateKey(date)
+          const dayEvents = eventsByDay[key] || []
+          const today = toDateKey(new Date()) === key
+          return (
+            <div className={`calendar-day ${date.getMonth() !== monthIndex ? 'calendar-day-outside' : ''} ${today ? 'calendar-day-today' : ''}`} key={key}>
+              <span className="calendar-day-number">{date.getDate()}</span>
+              <div className="calendar-events">
+                {dayEvents.map((event) => (
+                  <span className="calendar-event" key={event.id} title={`${event.title}${event.location ? ` · ${event.location}` : ''}`}>
+                    <span>{event.title}</span>
+                    {event.location && <small>{event.location}</small>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
 }
 
 function LearningContentSection({ page, user, courseId }) {
@@ -287,6 +366,7 @@ function LearningContentSection({ page, user, courseId }) {
           <div className="learning-editor-actions"><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : `Share ${details.title.toLowerCase().replace(/s$/, '')}`}</button></div>
         </form>
       )}
+      {page === 'schedule' && <ScheduleCalendar items={items} />}
       {!isInstructor && error && <div className="form-alert" role="alert">{error}</div>}
       <section className="panel learning-list">
         <div className="panel-heading">
@@ -343,7 +423,7 @@ export function StudentSectionPage({ page }) {
           <div>
             <span className="eyebrow">{isInstructor ? 'YOUR TEACHING' : 'YOUR LEARNING'}</span>
             <h1>{isInstructor ? 'My Course' : 'My Courses'}</h1>
-            <p>{isInstructor ? 'View the course assigned to you.' : 'Explore the courses offered at Arel Campus.'}</p>
+            <p>{isInstructor ? 'View the course assigned to you.' : 'Explore the courses offered at Inua Jamii Campus.'}</p>
           </div>
         </section>
         <CourseCatalog courseId={user?.courseId} isInstructor={isInstructor} />
