@@ -248,6 +248,13 @@
 .forgot-password-link:hover { text-decoration: underline; }
 .login-submit { min-height: 43px; justify-content: space-between; margin-top: 13px; padding: 0 14px; font-size: 11px; }
 .login-submit span { font-size: 17px; font-weight: 400; }
+.login-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: #a4a8b0; font-size: 9px; }
+.login-divider::before, .login-divider::after { height: 1px; flex: 1; background: #eff0f2; content: ""; }
+.login-google { width: 100%; min-height: 43px; border-color: #e4e5e9; color: #3d414a; background: #fff; font-size: 11px; }
+.login-google:hover { border-color: #d2d5da; background: #fafafa; }
+.google-mark { margin-right: 2px; color: #4285f4; font: 700 16px Arial, sans-serif; }
+.otp-instructions { margin: 0 0 7px; color: #898e98; font-size: 11px; line-height: 1.6; }
+.login-otp-link { width: 100%; margin-top: 16px; }
 .login-security { display: flex; align-items: center; gap: 9px; margin-top: 24px; padding-top: 17px; border-top: 1px solid #eff0f2; color: #969aa3; font-size: 9px; }
 .security-lock { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: #0f766e; background: #f6f9f9; font-size: 14px; }
 .login-copyright { position: absolute; right: 9%; bottom: 26px; color: #a4a8b0; font-size: 8px; font-weight: 600; letter-spacing: .8px; }

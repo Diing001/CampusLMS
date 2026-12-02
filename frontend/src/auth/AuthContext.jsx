@@ -21,6 +21,14 @@ export function AuthProvider({ children }) {
 
   async function login(credentials) {
     const { data } = await api.post('/auth/login', credentials)
+    if (data.otpRequired) return data
+    localStorage.setItem('campus-token', data.token)
+    setUser(data.user)
+    return data
+  }
+
+  async function verifyEmailOtp(challengeId, code) {
+    const { data } = await api.post('/auth/verify-email-otp', { challengeId, code })
     localStorage.setItem('campus-token', data.token)
     setUser(data.user)
   }
@@ -39,6 +47,7 @@ export function AuthProvider({ children }) {
     user,
     loading,
     login,
+    verifyEmailOtp,
     changePassword,
     logout,
     hasPermission: (permission) => user?.role?.permissions?.some(

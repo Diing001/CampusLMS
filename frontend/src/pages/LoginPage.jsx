@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import api, { getErrorMessage } from '../api/client'
 
 export default function LoginPage() {
-  const { user, loading, login } = useAuth()
+  const { user, loading, login, verifyEmailOtp } = useAuth()
   const navigate = useNavigate()
+  const [emailOtpChallengeId, setEmailOtpChallengeId] = useState(
+    () => new URLSearchParams(window.location.search).get('challengeId') || '',
+  )
+  const [emailOtpCode, setEmailOtpCode] = useState('')
+  const [emailOtpAddress, setEmailOtpAddress] = useState('')
+  const [ssoError] = useState(() => new URLSearchParams(window.location.search).get('ssoError') || '')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -17,6 +23,10 @@ export default function LoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [resetMessage, setResetMessage] = useState('')
 
+  useEffect(() => {
+    if (window.location.search) navigate('/login', { replace: true })
+  }, [navigate])
+
   if (loading) return <div className="loading-screen"><span className="spinner" /> Loading your workspace</div>
   if (user) return <Navigate to="/" replace />
 
@@ -25,13 +35,72 @@ export default function LoginPage() {
     setError('')
     setSubmitting(true)
     try {
-      await login({ email, password })
+      const result = await login({ email, password })
+      if (result.otpRequired) {
+        setEmailOtpChallengeId(result.challengeId)
+        setEmailOtpAddress(result.email)
+        setEmailOtpCode('')
+        setPassword('')
+        setResetMessage(`A sign-in code was sent to ${result.email}.`)
+        return
+      }
       navigate('/', { replace: true })
     } catch (requestError) {
       setError(getErrorMessage(requestError))
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function handleEmailOtpResend(event) {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+    try {
+      const { data } = await api.post('/auth/resend-email-otp', { challengeId: emailOtpChallengeId })
+      setEmailOtpChallengeId(data.challengeId)
+      setEmailOtpAddress(data.email)
+      setEmailOtpCode('')
+      setResetMessage(`A new sign-in code was sent to ${data.email}.`)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleEmailOtpSubmit(event) {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+    try {
+      await verifyEmailOtp(emailOtpChallengeId, emailOtpCode)
+      navigate('/', { replace: true })
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function cancelEmailOtp() {
+    setEmailOtpChallengeId('')
+    setEmailOtpCode('')
+    setEmailOtpAddress('')
+    setResetMessage('')
+    setError('')
+  }
+
+  function getSsoErrorMessage() {
+    const messages = {
+      google_auth_unavailable: 'Google sign-in is not configured. Contact your campus administrator.',
+      google_auth_failed: 'Google sign-in could not be completed. Please try again.',
+      google_email_unverified: 'Your Google account must have a verified email address.',
+      google_account_not_found: 'No active campus account is registered with that Google email.',
+      email_otp_delivery_failed: 'Google sign-in succeeded, but the email code could not be sent. Check the email delivery settings.',
+      email_otp_rate_limited: 'A sign-in code was recently sent. Wait one minute and try Google sign-in again.',
+    }
+    return messages[ssoError] || ''
   }
 
   function openReset(event) {
@@ -134,16 +203,38 @@ export default function LoginPage() {
               </button>
               <button className="forgot-password-link" type="button" onClick={closeReset}>Back to sign in</button>
             </form>
+          ) : emailOtpChallengeId ? (
+            <form className="login-form" onSubmit={handleEmailOtpSubmit}>
+              <p className="otp-instructions">
+                Enter the 6-digit code sent to {emailOtpAddress || 'your account email address'}.
+              </p>
+              <label htmlFor="email-otp-code">Email sign-in code</label>
+              <input id="email-otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" placeholder="Enter sign-in code" value={emailOtpCode} onChange={(event) => setEmailOtpCode(event.target.value)} required />
+              {error && <div className="form-alert" role="alert">{error}</div>}
+              {resetMessage && <div className="fee-success" role="status">{resetMessage}</div>}
+              <button className="button button-primary login-submit" type="submit" disabled={submitting || emailOtpCode.length !== 6}>
+                {submitting ? 'Verifying…' : 'Verify and sign in'}<span aria-hidden="true">→</span>
+              </button>
+              <button className="forgot-password-link" type="button" onClick={handleEmailOtpResend} disabled={submitting}>Resend code</button>
+              <button className="forgot-password-link" type="button" onClick={cancelEmailOtp}>Back to sign in</button>
+            </form>
           ) : (
+          <>
           <form className="login-form" onSubmit={handleSubmit}>
             <label htmlFor="email">Email address</label>
             <input id="email" type="email" autoComplete="username" placeholder="you@campus.edu" value={email} onChange={(event) => setEmail(event.target.value)} required />
             <div className="password-label"><label htmlFor="password">Password</label><button className="forgot-password-link" type="button" onClick={openReset}>Forgot password?</button></div>
             <input id="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             {error && <div className="form-alert" role="alert">{error}</div>}
+            {getSsoErrorMessage() && <div className="form-alert" role="alert">{getSsoErrorMessage()}</div>}
             {resetMessage && <div className="fee-success" role="status">{resetMessage}</div>}
             <button className="button button-primary login-submit" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}<span aria-hidden="true">→</span></button>
           </form>
+          <div className="login-divider"><span>or</span></div>
+          <a className="button login-google" href={`${api.defaults.baseURL.replace(/\/$/, '')}/auth/google`}>
+            <span className="google-mark" aria-hidden="true">G</span>Continue with Google
+          </a>
+          </>
           )}
           <div className="login-security"><span className="security-lock">◇</span><span>Your sign-in is protected with secure, role-based access.</span></div>
         </div>

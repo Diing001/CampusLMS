@@ -20,6 +20,11 @@ const userSchema = new mongoose.Schema(
     lastLoginAt: { type: Date, default: null },
     passwordResetCodeHash: { type: String, default: null, select: false },
     passwordResetExpiresAt: { type: Date, default: null, select: false },
+    emailOtpCodeHash: { type: String, default: null, select: false },
+    emailOtpChallengeHash: { type: String, default: null, select: false },
+    emailOtpExpiresAt: { type: Date, default: null, select: false },
+    emailOtpAttempts: { type: Number, default: 0, select: false },
+    emailOtpSentAt: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 );
