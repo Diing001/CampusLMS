@@ -1,22 +1,31 @@
 services:
-  campuslms:
-    image: campuslms:latest
+  backend:
+    image: campuslms-backend:latest
     build:
       context: .
-      dockerfile: Dockerfile
-      args:
-        VITE_API_URL: /api
-    container_name: campuslms
+      dockerfile: backend/Dockerfile
     env_file:
       - ./backend/.env
     environment:
       NODE_ENV: production
       PORT: "5000"
-      CLIENT_URL: ${CLIENT_URL:-http://localhost:5000}
-    ports:
-      - "${HOST_PORT:-5000}:5000"
     volumes:
-      - campus_uploads:/app/backend/uploads
+      - campus_uploads:/app/uploads
+    init: true
+    restart: unless-stopped
+
+  frontend:
+    image: campuslms-frontend:latest
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
     init: true
     restart: unless-stopped
 
