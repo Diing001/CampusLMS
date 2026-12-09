@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const crypto = require("node:crypto");
-const nodemailer = require("nodemailer");
+const { isBrevoConfigured, sendBrevoEmail } = require("../utils/brevoEmail");
 const User = require("../models/User");
 
 function serializeUser(user) {
@@ -25,45 +25,21 @@ function hashOtpValue(value) {
   return crypto.createHmac("sha256", process.env.JWT_SECRET).update(value).digest("hex");
 }
 
-function createEmailTransport() {
-  const user = process.env.SMTP_USER || process.env.ADMIN_EMAIL;
-  const pass = process.env.APP_PASSWORD
-    ? process.env.APP_PASSWORD.replace(/\s+/g, "")
-    : process.env.SMTP_PASS;
-  if (!user || !pass) return null;
-
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: process.env.SMTP_SECURE === "true",
-    auth: { user, pass },
-  });
-}
-
 async function clearEmailOtp(user) {
   user.emailOtpCodeHash = null;
   user.emailOtpChallengeHash = null;
   user.emailOtpExpiresAt = null;
   user.emailOtpAttempts = 0;
+  user.emailOtpSentAt = null;
   await user.save();
 }
 
-function emailOtpDeliveryError(error) {
-  if (error.code === "EAUTH" || error.responseCode === 535) {
-    return "Gmail rejected the sender credentials. Generate an app password for the configured sender account, update APP_PASSWORD, and restart the backend.";
-  }
-  if (["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"].includes(error.code)) {
-    return "The backend could not connect to Gmail SMTP. Check network access to smtp.gmail.com on port 587.";
-  }
-  if (error.responseCode >= 500) {
-    return "The email provider rejected delivery. Check the recipient account address and sender permissions.";
-  }
-  return "The sign-in email could not be delivered. Check the backend email settings.";
+function emailDeliveryError() {
+  return "The email could not be delivered. Check the Brevo API key, verified sender address, and recipient.";
 }
 
 async function sendEmailOtp(user) {
-  const transport = createEmailTransport();
-  if (!transport) return { status: "unconfigured" };
+  if (!isBrevoConfigured()) return { status: "unconfigured" };
   if (user.emailOtpSentAt && Date.now() - user.emailOtpSentAt.getTime() < 60 * 1000) {
     return { status: "rate-limited" };
   }
@@ -78,8 +54,7 @@ async function sendEmailOtp(user) {
   await user.save();
 
   try {
-    await transport.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER || process.env.ADMIN_EMAIL,
+    await sendBrevoEmail({
       to: user.email,
       subject: "Your Inua Jamii Campus sign-in code",
       text: `Your sign-in code is ${code}. It expires in 10 minutes.`,
@@ -89,11 +64,11 @@ async function sendEmailOtp(user) {
   } catch (error) {
     await clearEmailOtp(user);
     console.error("Unable to deliver email sign-in code:", {
-      code: error.code,
-      responseCode: error.responseCode,
-      command: error.command,
+      status: error.status || null,
+      code: error.code || null,
+      message: error.message,
     });
-    return { status: "failed", message: emailOtpDeliveryError(error) };
+    return { status: "failed", message: emailDeliveryError() };
   }
 }
 
@@ -114,7 +89,7 @@ async function login(req, res) {
 
   const result = await sendEmailOtp(user);
   if (result.status === "unconfigured") {
-    return res.status(503).json({ message: "Email sending is not configured. Set SMTP_USER or ADMIN_EMAIL, and APP_PASSWORD, in the backend environment." });
+    return res.status(503).json({ message: "Email sending is not configured. Set BREVO_API_KEY and SENDER_EMAIL in the backend environment." });
   }
   if (result.status === "failed") {
     return res.status(503).json({ message: result.message });
@@ -197,7 +172,7 @@ async function resendEmailOtp(req, res) {
 
   const result = await sendEmailOtp(user);
   if (result.status === "unconfigured") {
-    return res.status(503).json({ message: "Email sending is not configured. Set SMTP_USER or ADMIN_EMAIL, and APP_PASSWORD, in the backend environment." });
+    return res.status(503).json({ message: "Email sending is not configured. Set BREVO_API_KEY and SENDER_EMAIL in the backend environment." });
   }
   if (result.status === "failed") {
     return res.status(503).json({ message: result.message });
@@ -329,18 +304,6 @@ async function googleCallback(req, res) {
   }
 }
 
-function createResetTransport() {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    return null;
-  }
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: process.env.SMTP_SECURE === "true",
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
-}
-
 async function requestPasswordReset(req, res) {
   const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
   if (!email) {
@@ -349,9 +312,8 @@ async function requestPasswordReset(req, res) {
 
   const user = await User.findOne({ email, isActive: true }).select("+passwordResetCodeHash +passwordResetExpiresAt");
   if (user) {
-    const transport = createResetTransport();
-    if (!transport) {
-      return res.status(503).json({ message: "Password reset email is not configured. Contact your campus administrator." });
+    if (!isBrevoConfigured()) {
+      return res.status(503).json({ message: "Password reset email is not configured. Set BREVO_API_KEY and SENDER_EMAIL in the backend environment." });
     }
 
     const code = String(crypto.randomInt(100000, 1000000));
@@ -359,13 +321,24 @@ async function requestPasswordReset(req, res) {
     user.passwordResetExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
 
-    await transport.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to: user.email,
-      subject: "Your Inua Jamii Campus password reset code",
-      text: `Your password reset code is ${code}. It expires in 15 minutes.`,
-      html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>This code expires in 15 minutes.</p>`,
-    });
+    try {
+      await sendBrevoEmail({
+        to: user.email,
+        subject: "Your Inua Jamii Campus password reset code",
+        text: `Your password reset code is ${code}. It expires in 15 minutes.`,
+        html: `<p>Your password reset code is <strong>${code}</strong>.</p><p>This code expires in 15 minutes.</p>`,
+      });
+    } catch (error) {
+      user.passwordResetCodeHash = null;
+      user.passwordResetExpiresAt = null;
+      await user.save();
+      console.error("Unable to deliver password reset code:", {
+        status: error.status || null,
+        code: error.code || null,
+        message: error.message,
+      });
+      return res.status(503).json({ message: emailDeliveryError() });
+    }
   }
 
   return res.json({ message: "If an active account exists for that email, a reset code has been sent." });
