@@ -1,7 +1,9 @@
 const { COURSES } = require("../constants/courses");
 const CourseContent = require("../models/CourseContent");
+const ChatHistory = require("../models/ChatHistory");
 
 const MAX_MESSAGES = 12;
+const MAX_STORED_MESSAGES = 100;
 const MAX_MESSAGE_LENGTH = 2500;
 const MAX_CONVERSATION_LENGTH = 7000;
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -46,6 +48,21 @@ function validateMessages(messages) {
   return "";
 }
 
+function mergeConversation(history, incoming) {
+  let overlap = Math.min(history.length, incoming.length);
+  while (overlap > 0) {
+    const historySuffix = history.slice(-overlap);
+    const incomingPrefix = incoming.slice(0, overlap);
+    if (historySuffix.every((message, index) =>
+      message.role === incomingPrefix[index].role && message.content === incomingPrefix[index].content
+    )) {
+      break;
+    }
+    overlap -= 1;
+  }
+  return [...history, ...incoming.slice(overlap)];
+}
+
 async function buildCampusContext(user) {
   const isInstructor = user.role.name.toLowerCase() === "instructor";
   const filter = isInstructor && user.courseId ? { courseId: user.courseId } : {};
@@ -74,6 +91,15 @@ async function buildCampusContext(user) {
       location: item.location || "",
     })),
   };
+}
+
+async function getHistory(req, res) {
+  if (!isLearningRole(req.user)) {
+    return res.status(403).json({ message: "Only students and instructors can use the AI assistant." });
+  }
+
+  const history = await ChatHistory.findOne({ userId: req.user._id }).select("messages").lean();
+  return res.json({ messages: history?.messages || [] });
 }
 
 async function chat(req, res) {
@@ -134,7 +160,17 @@ async function chat(req, res) {
     return res.status(502).json({ message: "The AI assistant returned an empty response. Please try again." });
   }
 
+  const incomingMessages = req.body.messages.map(({ role, content }) => ({ role, content: content.trim() }));
+  const existingHistory = await ChatHistory.findOne({ userId: req.user._id }).select("messages").lean();
+  const messages = mergeConversation(existingHistory?.messages || [], incomingMessages);
+  messages.push({ role: "assistant", content: answer.trim() });
+  await ChatHistory.findOneAndUpdate(
+    { userId: req.user._id },
+    { $set: { messages: messages.slice(-MAX_STORED_MESSAGES) } },
+    { upsert: true, new: true, runValidators: true },
+  );
+
   return res.json({ answer: answer.trim() });
 }
 
-module.exports = { chat };
+module.exports = { chat, getHistory, mergeConversation };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api, { getErrorMessage } from '../api/client'
 
 const suggestions = [
@@ -12,7 +12,32 @@ export default function AssistantPage() {
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState('')
   const conversationEnd = useRef(null)
+
+  const fetchHistory = useCallback(async () => {
+    const { data } = await api.get('/chat/history')
+    return data.messages
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchHistory()
+      .then((loadedMessages) => {
+        if (active) setMessages(loadedMessages)
+      })
+      .catch((requestError) => {
+        if (active) setHistoryError(getErrorMessage(requestError))
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [fetchHistory])
 
   useEffect(() => {
     conversationEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -21,7 +46,7 @@ export default function AssistantPage() {
   async function sendMessage(event) {
     event.preventDefault()
     const content = input.trim()
-    if (!content || sending) return
+    if (!content || sending || historyLoading || historyError) return
 
     const conversation = [...messages, { role: 'user', content }]
     setMessages(conversation)
@@ -36,6 +61,18 @@ export default function AssistantPage() {
       setError(getErrorMessage(requestError))
     } finally {
       setSending(false)
+    }
+  }
+
+  async function loadHistory() {
+    setHistoryLoading(true)
+    setHistoryError('')
+    try {
+      setMessages(await fetchHistory())
+    } catch (requestError) {
+      setHistoryError(getErrorMessage(requestError))
+    } finally {
+      setHistoryLoading(false)
     }
   }
 
@@ -55,7 +92,14 @@ export default function AssistantPage() {
 
       <section className="assistant-panel" aria-label="AI chat">
         <div className="assistant-messages" aria-live="polite">
-          {messages.length === 0 ? (
+          {historyLoading ? (
+            <div className="assistant-history-status" role="status">Loading your recent conversation…</div>
+          ) : historyError ? (
+            <div className="assistant-history-error" role="alert">
+              <span>Could not load your recent conversation: {historyError}</span>
+              <button type="button" onClick={loadHistory}>Try again</button>
+            </div>
+          ) : messages.length === 0 ? (
             <div className="assistant-welcome">
               <span className="assistant-mark" aria-hidden="true">✦</span>
               <h2>What would you like to learn?</h2>
@@ -96,10 +140,10 @@ export default function AssistantPage() {
             placeholder="Ask a question or explore an idea…"
             maxLength={2500}
             rows={2}
-            disabled={sending}
+            disabled={sending || historyLoading || Boolean(historyError)}
           />
-          <button className="button button-primary" type="submit" disabled={sending || !input.trim()}>
-            {sending ? 'Sending…' : 'Send'}
+          <button className="button button-primary" type="submit" disabled={sending || historyLoading || Boolean(historyError) || !input.trim()}>
+            {historyLoading ? 'Loading…' : sending ? 'Sending…' : 'Send'}
           </button>
           <span className="assistant-disclaimer">AI can make mistakes. Verify important facts and sources.</span>
         </form>

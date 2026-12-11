@@ -374,6 +374,9 @@
 .assistant-page { min-height: calc(100vh - 150px); }
 .assistant-panel { min-height: min(680px, calc(100vh - 220px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #eceef1; border-radius: 10px; background: #fff; box-shadow: 0 2px 5px #30333b05; }
 .assistant-messages { flex: 1; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding: 26px; }
+.assistant-history-status { margin: auto; color: #78808d; font-size: 11px; }
+.assistant-history-error { display: grid; justify-items: center; gap: 10px; margin: auto; color: #a55350; font-size: 11px; text-align: center; }
+.assistant-history-error button { padding: 7px 10px; border: 1px solid #f0d7d4; border-radius: 6px; color: #a55350; background: #fff8f7; font: inherit; }
 .assistant-welcome { width: min(100%, 560px); margin: auto; text-align: center; }
 .assistant-mark { width: 48px; height: 48px; display: grid; place-items: center; margin: 0 auto 15px; border-radius: 14px; color: #0f766e; background: #f6f9f9; font-size: 24px; }
 .assistant-welcome h2 { margin: 0; color: #30333b; font: 700 20px Manrope, sans-serif; }
@@ -529,4 +532,13 @@
   .fees-payment-fields { grid-template-columns: 1fr; }
   .fees-payment-actions { align-items: stretch; flex-direction: column; }
   .fees-payment-actions .button { width: 100%; }
+}
+
+@media (max-height: 760px) {
+  .sidebar { padding-top: 14px; padding-bottom: 12px; }
+  .nav-caption { margin-top: 20px; margin-bottom: 8px; }
+  .side-nav { gap: 3px; }
+  .side-nav .nav-link { min-height: 37px; }
+  .secure-note { margin-bottom: 8px; padding: 8px; }
+  .sidebar-version { padding-top: 10px; }
 }

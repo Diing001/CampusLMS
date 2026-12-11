@@ -16,27 +16,30 @@ export default function AttendancePage() {
   const [students, setStudents] = useState([])
   const [statuses, setStatuses] = useState({})
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedDate, setLoadedDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
+  const loading = loadedDate !== date
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
-    setSaved('')
     api.get('/attendance', { params: { date } })
       .then(({ data }) => {
         if (!active) return
         setStudents(data.students)
         setStatuses(Object.fromEntries(data.students.map((student) => [student.id, student.status || ''])))
+        setError('')
+        setSaved('')
       })
       .catch((requestError) => {
-        if (active) setError(getErrorMessage(requestError))
+        if (active) {
+          setError(getErrorMessage(requestError))
+          setSaved('')
+        }
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoadedDate(date)
       })
     return () => { active = false }
   }, [date])
@@ -80,7 +83,7 @@ export default function AttendancePage() {
           <h1>Attendance</h1>
           <p>Mark student presence or absence for the selected date.</p>
         </div>
-        <label className="attendance-date-field">Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <label className="attendance-date-field">Date<input type="date" value={date} onChange={(event) => { setError(''); setSaved(''); setDate(event.target.value) }} /></label>
       </section>
 
       {error && <div className="form-alert" role="alert">{error}</div>}
