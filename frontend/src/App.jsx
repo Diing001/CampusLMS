@@ -13,6 +13,7 @@ import { FeeArrearsPage, FeeLedgerPage } from './pages/FeesPages'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import DiscussionPage from './pages/DiscussionPage'
 import AttendancePage from './pages/AttendancePage'
+import RegisterPage from './pages/RegisterPage'
 
 function AppRoutes() {
   const { user } = useAuth()
@@ -20,7 +21,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<Navigate to="/login" replace />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route index element={user?.role?.name?.toLowerCase() === 'bursar' ? <Navigate to="/fee-ledger" replace /> : <DashboardPage />} />

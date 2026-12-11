@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("node:crypto");
 const { isBrevoConfigured, sendBrevoEmail } = require("../utils/brevoEmail");
 const User = require("../models/User");
+const Role = require("../models/Role");
 
 function serializeUser(user) {
   return {
@@ -190,6 +191,38 @@ function frontendLoginUrl(parameters = {}) {
     url.searchParams.set(key, value);
   }
   return url.toString();
+}
+
+async function register(req, res) {
+  const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const password = typeof req.body.password === "string" ? req.body.password : "";
+
+  if (!name || name.length > 100) {
+    return res.status(400).json({ message: "Enter a name of up to 100 characters." });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return res.status(400).json({ message: "Enter a valid email address." });
+  }
+  if (password.length < 10 || password.length > 128) {
+    return res.status(400).json({ message: "Password must be between 10 and 128 characters." });
+  }
+
+  const role = await Role.findOne({ name: /^student$/i, isSystem: true });
+  if (!role) {
+    return res.status(503).json({ message: "Student registration is currently unavailable. Please contact your campus administrator." });
+  }
+  if (await User.exists({ email })) {
+    return res.status(409).json({ message: "An account with that email already exists." });
+  }
+
+  await User.create({
+    name,
+    email,
+    password: await bcrypt.hash(password, 12),
+    role: role._id,
+  });
+  return res.status(201).json({ message: "Your student account has been created. You can now sign in." });
 }
 
 function googleConfiguration() {
@@ -416,6 +449,7 @@ function currentUser(req, res) {
 }
 
 module.exports = {
+  register,
   login,
   verifyEmailOtp,
   resendEmailOtp,

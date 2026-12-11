@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import api, { getErrorMessage } from '../api/client'
 
@@ -180,7 +180,7 @@ export default function LoginPage() {
           <div className="login-heading">
             <span className="eyebrow">CAMPUS ACCOUNT</span>
             <h2>Welcome back</h2>
-            <p>Sign in with the account details provided by your campus administrator.</p>
+            <p>Sign in with your campus account.</p>
           </div>
           {resetMode ? (
             <form className="login-form" onSubmit={resetCodeSent ? handleResetSubmit : handleResetRequest}>
@@ -234,6 +234,7 @@ export default function LoginPage() {
           <a className="button login-google" href={`${api.defaults.baseURL.replace(/\/$/, '')}/auth/google`}>
             <span className="google-mark" aria-hidden="true">G</span>Continue with Google
           </a>
+          <p className="auth-switch">New to campus? <Link to="/register">Create a student account</Link></p>
           </>
           )}
           <div className="login-security"><span className="security-lock">◇</span><span>Your sign-in is protected with secure, role-based access.</span></div>

@@ -1,5 +1,6 @@
 const express = require("express");
 const {
+  register,
   login,
   verifyEmailOtp,
   resendEmailOtp,
@@ -14,6 +15,7 @@ const { authenticate } = require("../middleware/auth");
 
 const router = express.Router();
 
+router.post("/register", register);
 router.post("/login", login);
 router.post("/verify-email-otp", verifyEmailOtp);
 router.post("/resend-email-otp", resendEmailOtp);
