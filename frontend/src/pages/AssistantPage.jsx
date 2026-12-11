@@ -9,6 +9,8 @@ const suggestions = [
 
 export default function AssistantPage() {
   const [messages, setMessages] = useState([])
+  const [conversations, setConversations] = useState([])
+  const [conversationId, setConversationId] = useState('')
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -16,16 +18,34 @@ export default function AssistantPage() {
   const [historyError, setHistoryError] = useState('')
   const conversationEnd = useRef(null)
 
-  const fetchHistory = useCallback(async () => {
-    const { data } = await api.get('/chat/history')
-    return data.messages
+  const fetchConversations = useCallback(async () => {
+    const { data } = await api.get('/chat/conversations')
+    return data.conversations
+  }, [])
+
+  const fetchConversation = useCallback(async (id) => {
+    const { data } = await api.get(`/chat/conversations/${id}`)
+    return data.conversation
   }, [])
 
   useEffect(() => {
     let active = true
-    fetchHistory()
-      .then((loadedMessages) => {
-        if (active) setMessages(loadedMessages)
+    fetchConversations()
+      .then(async (loadedConversations) => {
+        if (!active) return
+        setConversations(loadedConversations)
+        const latestConversation = loadedConversations[0]
+        if (!latestConversation) {
+          setConversationId('')
+          setMessages([])
+          return
+        }
+
+        const conversation = await fetchConversation(latestConversation.id)
+        if (active) {
+          setConversationId(conversation.id)
+          setMessages(conversation.messages)
+        }
       })
       .catch((requestError) => {
         if (active) setHistoryError(getErrorMessage(requestError))
@@ -37,7 +57,7 @@ export default function AssistantPage() {
     return () => {
       active = false
     }
-  }, [fetchHistory])
+  }, [fetchConversations, fetchConversation])
 
   useEffect(() => {
     conversationEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -55,8 +75,16 @@ export default function AssistantPage() {
     setSending(true)
 
     try {
-      const { data } = await api.post('/chat', { messages: conversation.slice(-12) })
+      const { data } = await api.post('/chat', {
+        conversationId: conversationId || undefined,
+        messages: conversation.slice(-12),
+      })
       setMessages((current) => [...current, { role: 'assistant', content: data.answer }])
+      setConversationId(data.conversation.id)
+      setConversations((current) => [
+        data.conversation,
+        ...current.filter((savedConversation) => savedConversation.id !== data.conversation.id),
+      ])
     } catch (requestError) {
       setError(getErrorMessage(requestError))
     } finally {
@@ -64,11 +92,59 @@ export default function AssistantPage() {
     }
   }
 
-  async function loadHistory() {
+  async function loadConversations() {
     setHistoryLoading(true)
     setHistoryError('')
     try {
-      setMessages(await fetchHistory())
+      const loadedConversations = await fetchConversations()
+      setConversations(loadedConversations)
+      const selectedConversation = loadedConversations.find((item) => item.id === conversationId)
+        || loadedConversations[0]
+      if (!selectedConversation) {
+        setConversationId('')
+        setMessages([])
+        return
+      }
+
+      const conversation = await fetchConversation(selectedConversation.id)
+      setConversationId(conversation.id)
+      setMessages(conversation.messages)
+    } catch (requestError) {
+      setHistoryError(getErrorMessage(requestError))
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  async function selectConversation(event) {
+    const selectedId = event.target.value
+    if (!selectedId || selectedId === conversationId) return
+
+    setHistoryLoading(true)
+    setHistoryError('')
+    setError('')
+    try {
+      const conversation = await fetchConversation(selectedId)
+      setConversationId(conversation.id)
+      setMessages(conversation.messages)
+      setInput('')
+    } catch (requestError) {
+      setHistoryError(getErrorMessage(requestError))
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  async function startNewConversation() {
+    setHistoryLoading(true)
+    setHistoryError('')
+    setError('')
+    try {
+      const { data } = await api.post('/chat/conversations')
+      setConversations((current) => [data.conversation, ...current])
+      setConversationId(data.conversation.id)
+      setMessages([])
+      setInput('')
     } catch (requestError) {
       setHistoryError(getErrorMessage(requestError))
     } finally {
@@ -91,13 +167,37 @@ export default function AssistantPage() {
       </section>
 
       <section className="assistant-panel" aria-label="AI chat">
+        <div className="assistant-history-toolbar">
+          <label htmlFor="assistant-conversation">Saved conversations</label>
+          <select
+            id="assistant-conversation"
+            value={conversationId}
+            onChange={selectConversation}
+            disabled={historyLoading || conversations.length === 0}
+          >
+            <option value="" disabled>
+              {conversations.length ? 'Choose a conversation' : 'No saved conversations yet'}
+            </option>
+            {conversations.map((conversation) => (
+              <option key={conversation.id} value={conversation.id}>{conversation.title}</option>
+            ))}
+          </select>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={startNewConversation}
+            disabled={historyLoading || sending}
+          >
+            New conversation
+          </button>
+        </div>
         <div className="assistant-messages" aria-live="polite">
           {historyLoading ? (
-            <div className="assistant-history-status" role="status">Loading your recent conversation…</div>
+            <div className="assistant-history-status" role="status">Loading conversation…</div>
           ) : historyError ? (
             <div className="assistant-history-error" role="alert">
-              <span>Could not load your recent conversation: {historyError}</span>
-              <button type="button" onClick={loadHistory}>Try again</button>
+              <span>Could not load your conversations: {historyError}</span>
+              <button type="button" onClick={loadConversations}>Try again</button>
             </div>
           ) : messages.length === 0 ? (
             <div className="assistant-welcome">

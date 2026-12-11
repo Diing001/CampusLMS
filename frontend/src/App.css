@@ -373,6 +373,10 @@
 .syllabus-preview-audio { width: 100%; }
 .assistant-page { min-height: calc(100vh - 150px); }
 .assistant-panel { min-height: min(680px, calc(100vh - 220px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #eceef1; border-radius: 10px; background: #fff; box-shadow: 0 2px 5px #30333b05; }
+.assistant-history-toolbar { display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-bottom: 1px solid #eff0f2; }
+.assistant-history-toolbar label { flex: 0 0 auto; color: #78808d; font-size: 10px; font-weight: 600; }
+.assistant-history-toolbar select { min-width: 0; min-height: 36px; flex: 1 1 auto; padding: 0 10px; border: 1px solid #e6e7eb; border-radius: 6px; color: #484c56; background: #fff; font: inherit; font-size: 10px; }
+.assistant-history-toolbar .button { min-height: 36px; flex: 0 0 auto; font-size: 10px; }
 .assistant-messages { flex: 1; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding: 26px; }
 .assistant-history-status { margin: auto; color: #78808d; font-size: 11px; }
 .assistant-history-error { display: grid; justify-items: center; gap: 10px; margin: auto; color: #a55350; font-size: 11px; text-align: center; }
@@ -456,6 +460,10 @@
   .student-course-card { min-height: 165px; }
   .assistant-page { min-height: calc(100vh - 120px); }
   .assistant-panel { min-height: calc(100vh - 205px); }
+  .assistant-history-toolbar { flex-wrap: wrap; padding: 10px 12px; }
+  .assistant-history-toolbar label { flex: 1 0 100%; }
+  .assistant-history-toolbar select { flex-basis: 100%; }
+  .assistant-history-toolbar .button { width: 100%; }
   .assistant-messages { padding: 18px 13px; }
   .assistant-message { max-width: 92%; }
   .assistant-composer { padding-right: 12px; padding-left: 12px; }

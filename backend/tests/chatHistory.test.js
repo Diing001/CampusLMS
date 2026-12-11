@@ -2,19 +2,33 @@ const assert = require("node:assert/strict");
 const { afterEach, test } = require("node:test");
 const CourseContent = require("../models/CourseContent");
 const ChatHistory = require("../models/ChatHistory");
-const { chat, getHistory, mergeConversation } = require("../controllers/chatController");
+const ChatConversation = require("../models/ChatConversation");
+const {
+  chat,
+  createConversation,
+  getConversation,
+  getConversations,
+  getConversationTitle,
+  mergeConversation,
+} = require("../controllers/chatController");
 
 const originalFetch = global.fetch;
 const originalApiKey = process.env.OPEN_ROUTER_API_KEY;
 const originalFindContent = CourseContent.find;
 const originalFindHistory = ChatHistory.findOne;
-const originalUpdateHistory = ChatHistory.findOneAndUpdate;
+const originalFindConversation = ChatConversation.findOne;
+const originalFindConversations = ChatConversation.find;
+const originalUpdateConversation = ChatConversation.findOneAndUpdate;
+const originalCreateConversation = ChatConversation.create;
 
 afterEach(() => {
   global.fetch = originalFetch;
   CourseContent.find = originalFindContent;
   ChatHistory.findOne = originalFindHistory;
-  ChatHistory.findOneAndUpdate = originalUpdateHistory;
+  ChatConversation.findOne = originalFindConversation;
+  ChatConversation.find = originalFindConversations;
+  ChatConversation.findOneAndUpdate = originalUpdateConversation;
+  ChatConversation.create = originalCreateConversation;
   if (originalApiKey === undefined) delete process.env.OPEN_ROUTER_API_KEY;
   else process.env.OPEN_ROUTER_API_KEY = originalApiKey;
 });
@@ -33,6 +47,14 @@ function createResponse() {
   };
 }
 
+function queryResult(value) {
+  return {
+    select() { return this; },
+    sort() { return this; },
+    lean: async () => value,
+  };
+}
+
 test("extends saved history without duplicating the submitted overlap", () => {
   const history = [
     { role: "user", content: "First question" },
@@ -46,34 +68,90 @@ test("extends saved history without duplicating the submitted overlap", () => {
   assert.deepEqual(mergeConversation(history, incoming), incoming);
 });
 
-test("keeps existing history when the submitted messages do not overlap", () => {
-  const history = [{ role: "user", content: "An older conversation" }];
-  const incoming = [{ role: "user", content: "A new conversation" }];
-
-  assert.deepEqual(mergeConversation(history, incoming), [...history, ...incoming]);
+test("keeps conversations separately titled from the first user message", () => {
+  assert.equal(getConversationTitle([
+    { role: "assistant", content: "Welcome" },
+    { role: "user", content: "Help me study biology" },
+  ]), "Help me study biology");
+  assert.equal(getConversationTitle([]), "New conversation");
 });
 
-test("loads history for the authenticated account only", async () => {
-  let filter;
-  const savedMessages = [{ role: "user", content: "My saved question" }];
-  ChatHistory.findOne = (query) => {
-    filter = query;
+test("lists conversations only for the authenticated account and migrates legacy history", async () => {
+  const legacyId = "64b000000000000000000001";
+  let migrationQuery;
+  let migrationUpdate;
+  let listFilter;
+  ChatHistory.findOne = () => queryResult({
+    _id: legacyId,
+    messages: [{ role: "user", content: "A saved legacy question" }],
+  });
+  ChatConversation.findOneAndUpdate = async (filter, update) => {
+    migrationQuery = filter;
+    migrationUpdate = update;
+  };
+  ChatConversation.find = (filter) => {
+    listFilter = filter;
+    return queryResult([{
+      _id: "64b000000000000000000002",
+      title: "A saved legacy question",
+      updatedAt: new Date("2026-01-01T00:00:00Z"),
+    }]);
+  };
+  const res = createResponse();
+
+  await getConversations({
+    user: { _id: "64b000000000000000000003", role: { name: "student" } },
+  }, res);
+
+  assert.deepEqual(migrationQuery, { legacyHistoryId: legacyId });
+  assert.equal(migrationUpdate.$setOnInsert.title, "A saved legacy question");
+  assert.deepEqual(listFilter, { userId: "64b000000000000000000003" });
+  assert.equal(res.body.conversations[0].id, "64b000000000000000000002");
+});
+
+test("creates a new conversation for the authenticated account", async () => {
+  ChatHistory.findOne = () => queryResult(null);
+  let createInput;
+  ChatConversation.create = async (input) => {
+    createInput = input;
     return {
-      select() { return this; },
-      lean: async () => ({ messages: savedMessages }),
+      ...input,
+      _id: "64b000000000000000000004",
+      updatedAt: new Date("2026-01-01T00:00:00Z"),
     };
   };
   const res = createResponse();
 
-  await getHistory({
-    user: { _id: "student-1", role: { name: "student" } },
+  await createConversation({
+    user: { _id: "64b000000000000000000003", role: { name: "student" } },
   }, res);
 
-  assert.deepEqual(filter, { userId: "student-1" });
-  assert.deepEqual(res.body, { messages: savedMessages });
+  assert.equal(res.statusCode, 201);
+  assert.equal(createInput.userId, "64b000000000000000000003");
+  assert.equal(res.body.conversation.title, "New conversation");
 });
 
-test("saves the assistant exchange to the authenticated account history", async () => {
+test("does not allow a user to open another account's conversation", async () => {
+  let filter;
+  ChatConversation.findOne = (query) => {
+    filter = query;
+    return { lean: async () => null };
+  };
+  const res = createResponse();
+
+  await getConversation({
+    params: { conversationId: "64b000000000000000000002" },
+    user: { _id: "64b000000000000000000003", role: { name: "student" } },
+  }, res);
+
+  assert.deepEqual(filter, {
+    _id: "64b000000000000000000002",
+    userId: "64b000000000000000000003",
+  });
+  assert.equal(res.statusCode, 404);
+});
+
+test("saves each assistant exchange in its selected conversation", async () => {
   process.env.OPEN_ROUTER_API_KEY = "test-key";
   CourseContent.find = () => ({
     select() { return this; },
@@ -81,19 +159,18 @@ test("saves the assistant exchange to the authenticated account history", async 
     limit() { return this; },
     lean: async () => [],
   });
-  const existingMessages = [
-    { role: "user", content: "Earlier question" },
-    { role: "assistant", content: "Earlier answer" },
-  ];
-  ChatHistory.findOne = () => ({
-    select() { return this; },
-    lean: async () => ({ messages: existingMessages }),
-  });
-  let savedFilter;
-  let savedUpdate;
-  ChatHistory.findOneAndUpdate = async (filter, update) => {
-    savedFilter = filter;
-    savedUpdate = update;
+  const conversation = {
+    _id: "64b000000000000000000002",
+    userId: "64b000000000000000000003",
+    title: "New conversation",
+    messages: [],
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+    save: async function save() {},
+  };
+  let filter;
+  ChatConversation.findOne = async (query) => {
+    filter = query;
+    return conversation;
   };
   global.fetch = async () => ({
     ok: true,
@@ -103,20 +180,21 @@ test("saves the assistant exchange to the authenticated account history", async 
   const res = createResponse();
 
   await chat({
-    user: { _id: "student-1", role: { name: "student" } },
+    user: { _id: "64b000000000000000000003", role: { name: "student" } },
     body: {
-      messages: [
-        ...existingMessages,
-        { role: "user", content: "Continue from here" },
-      ],
+      conversationId: "64b000000000000000000002",
+      messages: [{ role: "user", content: "Continue from here" }],
     },
   }, res);
 
-  assert.deepEqual(savedFilter, { userId: "student-1" });
-  assert.deepEqual(savedUpdate.$set.messages, [
-    ...existingMessages,
+  assert.deepEqual(filter, {
+    _id: "64b000000000000000000002",
+    userId: "64b000000000000000000003",
+  });
+  assert.equal(conversation.title, "Continue from here");
+  assert.deepEqual(conversation.messages, [
     { role: "user", content: "Continue from here" },
     { role: "assistant", content: "A useful answer" },
   ]);
-  assert.deepEqual(res.body, { answer: "A useful answer" });
+  assert.equal(res.body.conversation.id, "64b000000000000000000002");
 });

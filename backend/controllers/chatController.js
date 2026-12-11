@@ -1,6 +1,8 @@
+const mongoose = require("mongoose");
 const { COURSES } = require("../constants/courses");
 const CourseContent = require("../models/CourseContent");
 const ChatHistory = require("../models/ChatHistory");
+const ChatConversation = require("../models/ChatConversation");
 
 const MAX_MESSAGES = 12;
 const MAX_STORED_MESSAGES = 100;
@@ -63,6 +65,46 @@ function mergeConversation(history, incoming) {
   return [...history, ...incoming.slice(overlap)];
 }
 
+function getConversationTitle(messages) {
+  const firstUserMessage = messages.find((message) => message.role === "user")?.content.trim();
+  if (!firstUserMessage) return "New conversation";
+  if (firstUserMessage.length <= 80) return firstUserMessage;
+  return `${firstUserMessage.slice(0, 77).trimEnd()}...`;
+}
+
+function serializeConversation(conversation) {
+  return {
+    id: String(conversation._id),
+    title: conversation.title,
+    updatedAt: conversation.updatedAt,
+    messages: conversation.messages,
+  };
+}
+
+async function migrateLegacyHistory(userId) {
+  const legacyHistory = await ChatHistory.findOne({ userId }).select("_id messages").lean();
+  if (!legacyHistory?.messages?.length) return;
+
+  try {
+    await ChatConversation.findOneAndUpdate(
+      { legacyHistoryId: legacyHistory._id },
+      {
+        $setOnInsert: {
+          userId,
+          title: getConversationTitle(legacyHistory.messages),
+          messages: legacyHistory.messages,
+          legacyHistoryId: legacyHistory._id,
+        },
+      },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const migratedConversation = await ChatConversation.exists({ legacyHistoryId: legacyHistory._id });
+    if (!migratedConversation) throw error;
+  }
+}
+
 async function buildCampusContext(user) {
   const isInstructor = user.role.name.toLowerCase() === "instructor";
   const filter = isInstructor && user.courseId ? { courseId: user.courseId } : {};
@@ -93,13 +135,62 @@ async function buildCampusContext(user) {
   };
 }
 
+async function getConversations(req, res) {
+  if (!isLearningRole(req.user)) {
+    return res.status(403).json({ message: "Only students and instructors can use the AI assistant." });
+  }
+
+  await migrateLegacyHistory(req.user._id);
+  const conversations = await ChatConversation.find({ userId: req.user._id })
+    .select("title updatedAt")
+    .sort({ updatedAt: -1 })
+    .lean();
+  return res.json({ conversations: conversations.map(serializeConversation) });
+}
+
+async function createConversation(req, res) {
+  if (!isLearningRole(req.user)) {
+    return res.status(403).json({ message: "Only students and instructors can use the AI assistant." });
+  }
+
+  await migrateLegacyHistory(req.user._id);
+  const conversation = await ChatConversation.create({
+    userId: req.user._id,
+    title: "New conversation",
+    messages: [],
+  });
+  return res.status(201).json({ conversation: serializeConversation(conversation) });
+}
+
+async function getConversation(req, res) {
+  if (!isLearningRole(req.user)) {
+    return res.status(403).json({ message: "Only students and instructors can use the AI assistant." });
+  }
+  if (!mongoose.isValidObjectId(req.params.conversationId)) {
+    return res.status(404).json({ message: "Conversation not found." });
+  }
+
+  const conversation = await ChatConversation.findOne({
+    _id: req.params.conversationId,
+    userId: req.user._id,
+  }).lean();
+  if (!conversation) {
+    return res.status(404).json({ message: "Conversation not found." });
+  }
+  return res.json({ conversation: serializeConversation(conversation) });
+}
+
 async function getHistory(req, res) {
   if (!isLearningRole(req.user)) {
     return res.status(403).json({ message: "Only students and instructors can use the AI assistant." });
   }
 
-  const history = await ChatHistory.findOne({ userId: req.user._id }).select("messages").lean();
-  return res.json({ messages: history?.messages || [] });
+  await migrateLegacyHistory(req.user._id);
+  const conversation = await ChatConversation.findOne({ userId: req.user._id })
+    .select("messages")
+    .sort({ updatedAt: -1 })
+    .lean();
+  return res.json({ messages: conversation?.messages || [] });
 }
 
 async function chat(req, res) {
@@ -113,6 +204,30 @@ async function chat(req, res) {
   const validationMessage = validateMessages(req.body?.messages);
   if (validationMessage) {
     return res.status(400).json({ message: validationMessage });
+  }
+
+  let conversation;
+  if (req.body.conversationId) {
+    if (!mongoose.isValidObjectId(req.body.conversationId)) {
+      return res.status(404).json({ message: "Conversation not found." });
+    }
+    conversation = await ChatConversation.findOne({
+      _id: req.body.conversationId,
+      userId: req.user._id,
+    });
+    if (!conversation) {
+      return res.status(404).json({ message: "Conversation not found." });
+    }
+  } else {
+    await migrateLegacyHistory(req.user._id);
+    conversation = await ChatConversation.findOne({ userId: req.user._id }).sort({ updatedAt: -1 });
+    if (!conversation) {
+      conversation = await ChatConversation.create({
+        userId: req.user._id,
+        title: "New conversation",
+        messages: [],
+      });
+    }
   }
 
   const context = await buildCampusContext(req.user);
@@ -161,16 +276,26 @@ async function chat(req, res) {
   }
 
   const incomingMessages = req.body.messages.map(({ role, content }) => ({ role, content: content.trim() }));
-  const existingHistory = await ChatHistory.findOne({ userId: req.user._id }).select("messages").lean();
-  const messages = mergeConversation(existingHistory?.messages || [], incomingMessages);
+  const messages = mergeConversation(conversation.messages || [], incomingMessages);
   messages.push({ role: "assistant", content: answer.trim() });
-  await ChatHistory.findOneAndUpdate(
-    { userId: req.user._id },
-    { $set: { messages: messages.slice(-MAX_STORED_MESSAGES) } },
-    { upsert: true, new: true, runValidators: true },
-  );
+  conversation.messages = messages.slice(-MAX_STORED_MESSAGES);
+  if (conversation.title === "New conversation") {
+    conversation.title = getConversationTitle(conversation.messages);
+  }
+  await conversation.save();
 
-  return res.json({ answer: answer.trim() });
+  return res.json({
+    answer: answer.trim(),
+    conversation: serializeConversation(conversation),
+  });
 }
 
-module.exports = { chat, getHistory, mergeConversation };
+module.exports = {
+  chat,
+  createConversation,
+  getConversation,
+  getConversations,
+  getHistory,
+  getConversationTitle,
+  mergeConversation,
+};
